@@ -550,7 +550,7 @@ function toggleItem(id) {
     const chk = document.querySelector(`[data-act="toggle-item"][data-id="${CSS.escape(id)}"]`);
     if (chk) {
       animateOnce(chk, 'pop');
-      const card = chk.closest('.wk-card');
+      const card = chk.closest('.wk-card, .desk-row');
       if (card) animateOnce(card, 'just-done');
     }
   }
@@ -564,7 +564,7 @@ function toggleStep(id) {
     const chk = document.querySelector(`[data-act="toggle-step"][data-id="${CSS.escape(id)}"]`);
     if (chk) {
       animateOnce(chk, 'pop');
-      const card = chk.closest('.wk-card');
+      const card = chk.closest('.wk-card, .desk-row');
       if (card) animateOnce(card, 'just-done');
     }
   }
@@ -770,7 +770,7 @@ document.addEventListener('click', (e) => {
     const it = state.data.items.find(i => i.id === id);
     if (it) {
       const prevStatus = it.status;
-      const card = el.closest('.wk-card');
+      const card = el.closest('.wk-card, .desk-row');
       const doSave = () => {
         saveRows('Items', [{ ...it, status: 'archived', updated: nowIso() }]);
         toastUndo = () => {
@@ -1032,7 +1032,7 @@ document.addEventListener('drop', (e) => {
 });
 document.addEventListener('dragend', () => {
   state.ui.dragging = null;
-  document.querySelectorAll('.wk-card.dragging').forEach(c => c.classList.remove('dragging'));
+  document.querySelectorAll('.dragging').forEach(c => c.classList.remove('dragging'));
   document.querySelectorAll('.wk-col.drop').forEach(c => c.classList.remove('drop'));
   render();
 });
