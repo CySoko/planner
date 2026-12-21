@@ -38,7 +38,7 @@ export function groupByDay(items, steps, today, days = 7) {
   const end = addDays(today, days - 1);
   const openSingle = items.filter(i => isOpen(i) && i.date && i.repeat !== 'weekly');
   const doneSingle = items.filter(i => i.status === 'done' && i.date && i.date >= today && i.date <= end && i.repeat !== 'weekly');
-  const openMapped = openSingle.map(i => (i.date < today ? { ...i, overdue: true, date: today } : i));
+  const openMapped = openSingle.map(i => (i.date < today ? { ...i, overdue: true, carriedFrom: i.date, date: today } : i));
 
   // Starred open non-weekly items pinned to today
   const starredPins = items.filter(i =>
@@ -57,7 +57,7 @@ export function groupByDay(items, steps, today, days = 7) {
     const done = s.done === true;
     if (done && s.date < today) return null; // done step dated before today: skip
     const moved = !done && s.date < today;
-    return { kind: 'step', id: s.id, itemId: s.itemId, text: s.text, done, date: moved ? today : s.date, order: Number(s.order) || 0, parentTitle: p.title, area: p.area, group: p.group, overdue: moved || undefined };
+    return { kind: 'step', id: s.id, itemId: s.itemId, text: s.text, done, date: moved ? today : s.date, order: Number(s.order) || 0, parentTitle: p.title, area: p.area, group: p.group, overdue: moved || undefined, carriedFrom: moved ? s.date : undefined };
   }).filter(Boolean);
 
   const all = openMapped.concat(doneSingle).concat(expandRepeats(items, today, days)).concat(starredPins);
@@ -107,6 +107,11 @@ export function areaSummary(items, steps, area, today) {
     next: dated.length ? { date: dated[0].date, title: dated[0].title } : null,
     pct: s.length ? Math.round(done / s.length * 100) : 0
   };
+}
+
+export function daysCarried(entry, today) {
+  if (!entry.carriedFrom) return 0;
+  return Math.round((toUtc(today) - toUtc(entry.carriedFrom)) / 86400000);
 }
 
 export function countdown(date, today) {

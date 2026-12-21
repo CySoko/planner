@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { todayIso, addDays, quoteForDate, groupByDay, areaSummary, countdown, expandRepeats, isStalled, nextAction, applyItemEdit, resolveCapture, reschedule } from '../js/model.js';
+import { todayIso, addDays, quoteForDate, groupByDay, areaSummary, countdown, expandRepeats, isStalled, nextAction, applyItemEdit, resolveCapture, reschedule, daysCarried } from '../js/model.js';
 
 const quotes = [{ text: 'A', active: true }, { text: 'B', active: true }, { text: 'C', active: false }];
 const item = (o) => ({ id: 'i', area: 'school', group: 'neuro', title: 'T', date: '', time: '', type: 'deadline', repeat: 'none', status: 'open', created: '2026-10-01T00:00:00-07:00', updated: '', ...o });
@@ -704,4 +704,37 @@ test('reschedule: returns a copy with new date and updated, original unchanged',
 test('reschedule: returns null for weekly repeat', () => {
   const row = { id: 'it_2', title: 'Weekly', date: '2026-11-07', repeat: 'weekly', status: 'open' };
   assert.equal(reschedule(row, '2026-11-14', '2026-11-07T10:00:00-07:00'), null);
+});
+
+// ---- carriedFrom and daysCarried ----
+test('groupByDay: overdue item gets carriedFrom set to its original date', () => {
+  const today = '2026-11-02';
+  const originalDate = addDays(today, -3); // 3 days ago
+  const days = groupByDay([item({ id: 'carried', date: originalDate })], [], today);
+  const entry = days[0].items.find(i => i.id === 'carried');
+  assert.ok(entry, 'item should appear in today');
+  assert.equal(entry.carriedFrom, originalDate);
+  assert.equal(entry.date, today);
+  assert.equal(daysCarried(entry, today), 3);
+});
+
+test('daysCarried: item dated today has no carriedFrom and returns 0', () => {
+  const today = '2026-11-02';
+  const days = groupByDay([item({ id: 'fresh', date: today })], [], today);
+  const entry = days[0].items.find(i => i.id === 'fresh');
+  assert.ok(entry, 'item should appear in today');
+  assert.equal(entry.carriedFrom, undefined);
+  assert.equal(daysCarried(entry, today), 0);
+});
+
+test('groupByDay: overdue open step gets carriedFrom set to its original date', () => {
+  const today = '2026-11-02';
+  const originalDate = addDays(today, -2);
+  const items = [item({ id: 'par', area: 'school', title: 'Parent', date: '2026-11-05' })];
+  const steps = [step({ id: 'stc', itemId: 'par', text: 'Old step', date: originalDate, order: 1, done: false })];
+  const days = groupByDay(items, steps, today);
+  const entry = days[0].items.find(e => e.id === 'stc');
+  assert.ok(entry, 'overdue step should appear in today');
+  assert.equal(entry.carriedFrom, originalDate);
+  assert.equal(entry.date, today);
 });
