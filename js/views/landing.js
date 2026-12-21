@@ -1,4 +1,4 @@
-import { groupByDay, areaSummary, quoteForDate, isStalled, scratchForDate, weekdayOf } from '../model.js';
+import { groupByDay, areaSummary, quoteForDate, isStalled, scratchForDate, weekdayOf, daysCarried } from '../model.js';
 import { esc, AREAS, AREA_LABEL, groupName, allGroups, groupsFor, shortDate, check, editItemForm } from './ui.js';
 import { renderScratch } from './scratch.js';
 
@@ -11,16 +11,20 @@ export function renderLanding(state, today, nowIso) {
   const weekItems = days.flatMap(d => d.items).filter(i => i.kind !== 'step');
   const seen = new Set();
   const weekOpen = weekItems.filter(i => i.status !== 'done' && !seen.has(i.id) && seen.add(i.id));
-  const hasDoneWeek = weekItems.some(i => !i.occurrence && i.status === 'done');
   const newInbox = inbox.filter(r => r.status === 'new').length;
   const stalled = groupsFor(context, 'projects').filter(g => isStalled(g.key, items, steps, nowIso)).length;
 
-  const colHtml = days.map(d => `
-    <div class="wk-col${d.today ? ' is-today' : ''}" data-date="${d.date}">
-      <div class="wk-head"><span class="wd">${d.weekday}</span><span class="num">${d.num}</span></div>
-      ${d.items.length ? `<div class="wk-items">${d.items.map(it => it.kind === 'step' ? wkStepCard(it) : wkCard(it, context, state.ui.editing)).join('')}</div>` : (d.today ? '<div class="wk-empty">Nothing due today.</div>' : '')}
-      <button class="wk-add" data-act="open-palette" data-date="${d.date}">+ add</button>
-    </div>`).join('');
+  // --- Desk: Today list (day 0) ---
+  const d0 = days[0];
+  const todayDone = d0.items.filter(i => i.kind !== 'step' && i.status === 'done').length;
+  const todayPlanned = d0.items.filter(i => i.kind !== 'step' && i.status !== 'done').length;
+  const todayRowsHtml = d0.items.map(it => it.kind === 'step'
+    ? deskStepRow(it)
+    : deskItemRow(it, context, state.ui.editing, today)
+  ).join('');
+
+  // --- Desk: Coming up rail (days 1–6) ---
+  const railHtml = days.slice(1).map((d, i) => deskRailCard(d, i + 1)).join('');
 
   const doors = AREAS.map(a => {
     const s = areaSummary(items, steps, a, today);
@@ -33,6 +37,19 @@ export function renderLanding(state, today, nowIso) {
   }).join('');
 
   return `
+  <section class="desk" aria-label="Desk">
+    <div class="desk-rail">${railHtml}</div>
+    <div class="desk-today wk-col" data-date="${d0.date}">
+      <div class="desk-today-head">
+        <div><span class="disp">Today</span> <span class="mono" style="color:var(--btn)">${shortDate(d0.date)}</span></div>
+        <span class="mono desk-today-stats">${todayPlanned} planned \u00b7 ${todayDone} done</span>
+      </div>
+      <div class="desk-today-items">
+        ${todayRowsHtml || '<div class="desk-empty">Nothing due today.</div>'}
+      </div>
+      <button class="desk-add mono" data-act="open-palette" data-date="${d0.date}">+ add to today</button>
+    </div>
+  </section>
   <div class="grid">
     <div class="col-main">
       <section class="panel remember" aria-label="Always remember">
@@ -46,19 +63,12 @@ export function renderLanding(state, today, nowIso) {
         </div>
         <div class="quote">${q ? esc(q.text) : '<span class="muted">Add quotes in the Quotes tab.</span>'}</div>
       </section>
-      <section class="panel" aria-labelledby="week-h">
-        <div class="panel-head">
-          <div><h2 id="week-h">This week</h2><div class="muted">Due or happening <b style="color:var(--date)">${shortDate(days[0].date)} → ${shortDate(days[6].date)}</b> <span class="mono wk-more">· scroll for more →</span></div></div>
-          <div style="display:flex;align-items:center;gap:10px"><button class="clear-done mono" data-act="clear-done-week" style="${hasDoneWeek ? '' : 'visibility:hidden'}">clear done</button><span class="count">${weekOpen.length}</span></div>
-        </div>
-        <div class="wk">${colHtml}</div>
-      </section>
     </div>
 
     <aside class="col-side">
       ${scratchHtml}
       <section class="panel areas" aria-labelledby="areas-h">
-        <a class="inbox-btn" href="#/inbox"><span>Inbox</span><span><b>${newInbox}</b> to sort →</span></a>
+        <a class="inbox-btn" href="#/inbox"><span>Inbox</span><span><b>${newInbox}</b> to sort \u2192</span></a>
         <h2 id="areas-h">Areas</h2>
         ${doors}
       </section>
@@ -71,16 +81,74 @@ export function renderLanding(state, today, nowIso) {
   </div>`;
 }
 
-function wkStepCard(s) {
+// --- Desk helpers ---
+
+function deskLoadDots(count) {
+  const hot = count >= 5;
+  let dots = '';
+  for (let i = 0; i < 4; i++) dots += `<span class="desk-dot${i < count ? ' on' : ''}"></span>`;
+  return `<span class="desk-load${hot ? ' hot' : ''}">${dots}<span class="desk-load-n">${count}</span></span>`;
+}
+
+function deskRailCard(d, dayIdx) {
+  const open = d.items.filter(i => (i.kind === 'step' ? !i.done : i.status !== 'done'));
+  const show = open.slice(0, 3);
+  const more = open.length - 3;
+  const tomorrowTag = dayIdx === 1 ? ' \u00b7 tomorrow' : '';
+
+  const body = open.length === 0
+    ? '<div class="desk-free">free</div>'
+    : show.map(it => {
+        const draggable = !it.occurrence && it.pinnedFrom === undefined;
+        const dragAttr = draggable ? ` draggable="true" data-drag="${it.kind === 'step' ? 'step' : 'item'}" data-id="${esc(it.id)}"` : '';
+        return `<div class="desk-rail-row"${dragAttr}><span class="desk-rail-dot area-${esc(it.area)}"></span><span>${esc(it.kind === 'step' ? it.text : it.title)}</span></div>`;
+      }).join('') + (more > 0 ? `<div class="desk-rail-more mono">+${more} more</div>` : '');
+
+  return `<div class="desk-day wk-col" data-date="${d.date}">
+    <div class="desk-day-head">
+      <span class="mono">${d.weekday} ${d.num}${tomorrowTag}</span>
+      ${deskLoadDots(open.length)}
+    </div>
+    ${body}
+  </div>`;
+}
+
+function deskItemRow(it, context, editingId, today) {
+  const done = it.status === 'done';
+  if (editingId === it.id) {
+    return `<div class="desk-row area-${esc(it.area)} editing">${editItemForm(it, context)}</div>`;
+  }
+  const box = it.occurrence ? '<span></span>' : check(done, 'toggle-item', it.id, it.title, it.area);
+  const carried = daysCarried(it, today);
+  const shortGroup = it.group ? groupName(context, it.group).split(' \u00b7 ')[0] : '';
+  const label = wkLabel(it);
+  const draggable = !it.occurrence && it.pinnedFrom === undefined;
+  return `<div class="desk-row area-${esc(it.area)}${done ? ' done' : ''}"${draggable ? ` draggable="true" data-drag="item" data-id="${esc(it.id)}"` : ''}>
+    ${box}
+    <button type="button" class="desk-row-title" data-act="edit-item" data-id="${esc(it.id)}">${esc(it.title)}</button>${carried > 0 ? `<span class="desk-carried mono">\u21bb${carried}</span>` : ''}
+    ${it.occurrence ? '' : starBtn(it)}
+    ${it.occurrence ? '' : trashBtn(it)}
+    <span class="desk-row-meta mono">${esc(it.area)}${shortGroup ? ' \u00b7 ' + esc(shortGroup) : ''}${label.text ? ` \u00b7 <span class="time ${label.cls}">${esc(label.text)}</span>` : ''}</span>
+  </div>`;
+}
+
+function deskStepRow(s) {
   const done = s.done === true;
   const box = check(done, 'toggle-step', s.id, s.text, s.area);
-  const label = s.overdue ? { text: 'OVERDUE', cls: 'overdue' } : null;
-  return `<div class="wk-card wk-step area-${esc(s.area)}${done ? ' done' : ''}" draggable="true" data-drag="step" data-id="${esc(s.id)}">
-    <div class="wk-row">${box}<div class="wk-body">
-      <div class="wk-title">${esc(s.text)}</div>
-      <button class="wk-parent" data-act="open-parent" data-id="${esc(s.itemId)}" data-area="${esc(s.area)}">↳ ${esc(s.parentTitle)}</button>
-    </div></div>${label ? `\n    <div class="wk-foot"><span class="wk-tools"></span><span class="time ${label.cls}">${esc(label.text)}</span></div>` : ''}
+  return `<div class="desk-row desk-step area-${esc(s.area)}${done ? ' done' : ''}">
+    ${box}
+    <span class="desk-row-title">${esc(s.text)}</span>
+    <button class="wk-parent" data-act="open-parent" data-id="${esc(s.itemId)}" data-area="${esc(s.area)}">\u21b3 ${esc(s.parentTitle)}</button>
+    <span class="desk-row-meta mono">${esc(s.area)}</span>
   </div>`;
+}
+
+function starBtn(it) {
+  return `<button class="desk-star${it.starred ? ' on' : ''}" data-act="toggle-star" data-id="${esc(it.id)}" aria-pressed="${!!it.starred}" aria-label="Star ${esc(it.title)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="${it.starred ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>`;
+}
+
+function trashBtn(it) {
+  return `<button class="desk-trash" data-act="delete-item" data-id="${esc(it.id)}" aria-label="Delete ${esc(it.title)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg></button>`;
 }
 
 function wkLabel(it) {
@@ -97,26 +165,4 @@ function wkLabel(it) {
   if (it.type === 'deadline') return { text: it.time ? 'DUE ' + it.time : 'DUE', cls: 'due' };
   if (it.type === 'event') return { text: it.time || 'ALL DAY', cls: '' };
   return { text: it.time ? 'TO DO \u00b7 ' + it.time : 'TO DO', cls: 'do' };
-}
-
-function wkCard(it, context, editingId) {
-  const done = it.status === 'done';
-  const editing = editingId === it.id;
-  const label = wkLabel(it);
-  const shortGroup = it.group ? groupName(context, it.group).split(' \u00b7 ')[0] : '';
-  if (editing) {
-    return `<div class="wk-card area-${esc(it.area)}${done ? ' done' : ''} editing">
-      ${editItemForm(it, context)}
-    </div>`;
-  }
-  const box = it.occurrence ? '<span></span>' : check(done, 'toggle-item', it.id, it.title, it.area);
-  const draggable = !it.occurrence && it.pinnedFrom === undefined;
-  return `<div class="wk-card area-${esc(it.area)}${done ? ' done' : ''}"${draggable ? ` draggable="true" data-drag="item" data-id="${esc(it.id)}"` : ''}>
-    ${it.occurrence ? '' : `<button class="wk-star${it.starred ? ' on' : ''}" data-act="toggle-star" data-id="${esc(it.id)}" aria-pressed="${!!it.starred}" aria-label="Star ${esc(it.title)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="${it.starred ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>`}
-    ${it.occurrence ? '' : `<button class="wk-trash" data-act="delete-item" data-id="${esc(it.id)}" aria-label="Delete ${esc(it.title)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg></button>`}
-    <div class="wk-row">${box}<div class="wk-body">
-      <button type="button" class="wk-title" data-act="edit-item" data-id="${esc(it.id)}" aria-label="Edit ${esc(it.title)}">${esc(it.title)}</button>${it.notes ? `\n      <div class="wk-desc">${esc(it.notes)}</div>` : ''}
-      <div class="wk-meta"><span class="wk-where"><span class="tag">${esc(it.area)}</span>${shortGroup ? ' \u00b7 ' + esc(shortGroup) : ''}</span>${label.text ? `<span class="time ${label.cls}">${esc(label.text)}</span>` : ''}</div>
-    </div></div>
-  </div>`;
 }

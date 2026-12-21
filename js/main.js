@@ -94,9 +94,6 @@ function render() {
   else view.innerHTML = renderLanding(state, today, nowIso);
   restoreInputs(view, M.loadDrafts());
 
-  // Check if the week scroll is already at the end (no overflow → no fade).
-  const wkEl = view.querySelector('.wk');
-  if (wkEl) updateWkFade(wkEl);
 
   // Restore value and focus to the active scratch input.
   if (scratchSnap) {
@@ -642,7 +639,6 @@ function saveItemEdit(form) {
   saveRows('Items', [edited]);
 }
 
-function updateWkFade(el) { el.classList.toggle('at-end', el.scrollLeft + el.clientWidth >= el.scrollWidth - 4); }
 
 const AREAS = new Set(['school', 'life', 'projects']);
 function currentArea() { const r = (location.hash.replace(/^#\/?/, '') || '').split('?')[0]; return AREAS.has(r) ? r : ''; }
@@ -1039,7 +1035,6 @@ document.addEventListener('dragend', () => {
   document.querySelectorAll('.wk-col.drop').forEach(c => c.classList.remove('drop'));
   render();
 });
-document.addEventListener('scroll', (e) => { if (e.target.classList && e.target.classList.contains('wk')) updateWkFade(e.target); }, { capture: true, passive: true });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
   try { if (!localStorage.getItem('sokogen-theme-v2')) { document.documentElement.dataset.theme = e.matches ? 'dark' : 'light'; render(); } } catch (err) { /* ignore */ }
 });

@@ -16,7 +16,7 @@ North Star: `docs/north-star.md` · Design Brief: `docs/design-brief.md` · Gap 
 | Header, wordmark, date, theme switch | `header`, `buttons` | `index.html` |
 | "+ add task" box | `palette` | `index.html`; `js/main.js` actions |
 | Breathing orb + quote | `always remember` | `js/views/landing.js` |
-| This Week itinerary | `this week` | `js/views/landing.js` `row()`; `js/model.js` `groupByDay` |
+| Home desk (Coming up rail + Today list) | `desk` | `js/views/landing.js`; `js/model.js` `groupByDay` |
 | Today scratch list | `scratch panel` | `js/views/scratch.js`; `js/main.js` scratch section |
 | Area doors + stats | `areas` | `js/views/landing.js` |
 | School/Life/Projects pages, cards, checklists | `area pages` | `js/views/area.js` |
