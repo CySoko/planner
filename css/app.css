@@ -135,7 +135,12 @@ span.desk-row-title { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; 
 .desk-rail-row { display: flex; align-items: baseline; gap: 6px; font-size: 12px; line-height: 1.3; padding: 2px 0; overflow: hidden; text-overflow: ellipsis; }
 .desk-rail-row[draggable="true"] { cursor: grab; }
 .desk-rail-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--area); flex-shrink: 0; position: relative; top: -1px; }
-.desk-rail-more { font-size: 11px; color: var(--muted); padding: 2px 0; }
+.desk-rail-more { font-size: 11px; color: var(--muted); padding: 2px 0; border: 0; background: none; cursor: pointer; text-align: left; font-family: inherit; }
+.desk-rail-more:hover, .desk-rail-more:focus-visible { color: var(--text); }
+button.desk-day-head { width: 100%; border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+button.desk-day-head:focus-visible { outline: 2px solid var(--btn); outline-offset: 2px; border-radius: var(--r-6); }
+.desk-day-open { border-color: var(--btn); }
+.desk-day-open .desk-row { padding: 7px 0; }
 .desk-free { font-size: 12px; color: var(--dim); text-align: center; padding: 4px 0; }
 .wk-col.drop .desk-free { font-size: 0; line-height: 0; }
 .wk-col.drop .desk-free::after { content: 'drop here'; font-size: 12px; line-height: normal; color: var(--projects); font-family: var(--font-mono); }

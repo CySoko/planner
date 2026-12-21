@@ -24,7 +24,8 @@ export function renderLanding(state, today, nowIso) {
   ).join('');
 
   // --- Desk: Coming up rail (days 1–6) ---
-  const railHtml = days.slice(1).map((d, i) => deskRailCard(d, i + 1)).join('');
+  const openDay = state.ui.openDay || null;
+  const railHtml = days.slice(1).map((d, i) => deskRailCard(d, i + 1, openDay, context, state.ui.editing, today)).join('');
 
   const doors = AREAS.map(a => {
     const s = areaSummary(items, steps, a, today);
@@ -90,9 +91,10 @@ function deskLoadDots(count) {
   return `<span class="desk-load${hot ? ' hot' : ''}">${dots}<span class="desk-load-n">${count}</span></span>`;
 }
 
-function deskRailCard(d, dayIdx) {
+function deskRailCard(d, dayIdx, openDay, context, editingId, today) {
   const open = d.items.filter(i => (i.kind === 'step' ? !i.done : i.status !== 'done'));
-  const show = open.slice(0, 3);
+  const expanded = openDay === d.date;
+  const show = expanded ? open : open.slice(0, 3);
   const more = open.length - 3;
   const tomorrowTag = dayIdx === 1 ? ' \u00b7 tomorrow' : '';
 
@@ -101,14 +103,19 @@ function deskRailCard(d, dayIdx) {
     : show.map(it => {
         const draggable = !it.occurrence && it.pinnedFrom === undefined;
         const dragAttr = draggable ? ` draggable="true" data-drag="${it.kind === 'step' ? 'step' : 'item'}" data-id="${esc(it.id)}"` : '';
+        if (expanded) {
+          return it.kind === 'step'
+            ? deskStepRow(it)
+            : deskItemRow(it, context, editingId, today);
+        }
         return `<div class="desk-rail-row"${dragAttr}><span class="desk-rail-dot area-${esc(it.area)}"></span><span>${esc(it.kind === 'step' ? it.text : it.title)}</span></div>`;
-      }).join('') + (more > 0 ? `<div class="desk-rail-more mono">+${more} more</div>` : '');
+      }).join('') + (!expanded && more > 0 ? `<button type="button" class="desk-rail-more mono" data-act="toggle-day" data-date="${d.date}">+${more} more</button>` : '');
 
-  return `<div class="desk-day wk-col" data-date="${d.date}">
-    <div class="desk-day-head">
+  return `<div class="desk-day wk-col${expanded ? ' desk-day-open' : ''}" data-date="${d.date}">
+    <button type="button" class="desk-day-head" data-act="toggle-day" data-date="${d.date}" aria-expanded="${expanded}">
       <span class="mono">${d.weekday} ${d.num}${tomorrowTag}</span>
       ${deskLoadDots(open.length)}
-    </div>
+    </button>
     ${body}
   </div>`;
 }
