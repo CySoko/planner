@@ -1,4 +1,4 @@
-import { groupByDay, areaSummary, quoteForDate, isStalled, scratchForDate, weekdayOf, daysCarried } from '../model.js';
+import { groupByDay, areaSummary, quoteForDate, isStalled, scratchForDate, daysCarried, storedDate } from '../model.js';
 import { esc, AREAS, AREA_LABEL, groupName, allGroups, groupsFor, shortDate, check, editItemForm } from './ui.js';
 import { renderScratch } from './scratch.js';
 
@@ -43,7 +43,7 @@ export function renderLanding(state, today, nowIso) {
     <div class="desk-today wk-col" data-date="${d0.date}">
       <div class="desk-today-head">
         <div><span class="disp">Today</span> <span class="mono" style="color:var(--btn)">${shortDate(d0.date)}</span></div>
-        <span class="mono desk-today-stats">${todayPlanned} planned \u00b7 ${todayDone} done</span>
+        <span class="mono desk-today-stats">${todayDone ? '<button class="clear-done mono" data-act="clear-done-today">clear done</button> \u00b7 ' : ''}${todayPlanned} planned \u00b7 ${todayDone} done</span>
       </div>
       <div class="desk-today-items">
         ${todayRowsHtml || '<div class="desk-empty">Nothing due today.</div>'}
@@ -123,7 +123,7 @@ function deskRailCard(d, dayIdx, openDay, context, editingId, today) {
 function deskItemRow(it, context, editingId, today) {
   const done = it.status === 'done';
   if (editingId === it.id) {
-    return `<div class="desk-row area-${esc(it.area)} editing">${editItemForm(it, context)}</div>`;
+    return `<div class="desk-row area-${esc(it.area)} editing">${editItemForm({ ...it, date: storedDate(it) }, context)}</div>`;
   }
   const box = it.occurrence ? '<span></span>' : check(done, 'toggle-item', it.id, it.title, it.area);
   const carried = daysCarried(it, today);
@@ -142,7 +142,7 @@ function deskItemRow(it, context, editingId, today) {
 function deskStepRow(s) {
   const done = s.done === true;
   const box = check(done, 'toggle-step', s.id, s.text, s.area);
-  return `<div class="desk-row desk-step area-${esc(s.area)}${done ? ' done' : ''}">
+  return `<div class="desk-row desk-step area-${esc(s.area)}${done ? ' done' : ''}" draggable="true" data-drag="step" data-id="${esc(s.id)}">
     ${box}
     <span class="desk-row-title">${esc(s.text)}</span>
     <button class="wk-parent" data-act="open-parent" data-id="${esc(s.itemId)}" data-area="${esc(s.area)}">\u21b3 ${esc(s.parentTitle)}</button>
@@ -162,12 +162,11 @@ function wkLabel(it) {
   if (it.overdue) return { text: 'OVERDUE', cls: 'overdue' };
   if (it.pinnedFrom !== undefined) {
     if (it.pinnedFrom === '') return { text: '', cls: '' };
-    const day = weekdayOf(it.pinnedFrom);
     const sd = shortDate(it.pinnedFrom);
     const isDue = it.type === 'deadline';
     const prefix = isDue ? 'DUE ' : '';
     const timePart = it.time ? ' \u00b7 ' + it.time : '';
-    return { text: prefix + day + ' ' + sd + timePart, cls: isDue ? 'due' : '' };
+    return { text: prefix + sd + timePart, cls: isDue ? 'due' : '' };
   }
   if (it.type === 'deadline') return { text: it.time ? 'DUE ' + it.time : 'DUE', cls: 'due' };
   if (it.type === 'event') return { text: it.time || 'ALL DAY', cls: '' };

@@ -5,7 +5,7 @@ import { renderLanding } from './views/landing.js';
 import { renderArea } from './views/area.js';
 import { renderInbox } from './views/inbox.js';
 import { renderScratch } from './views/scratch.js';
-import { esc, allGroups, groupsFor, groupName, AREA_LABEL, shortDate, wherePicker } from './views/ui.js';
+import { esc, allGroups, groupName, groupOptions, AREA_LABEL, shortDate, wherePicker } from './views/ui.js';
 
 const TAB_KEY = { Items: 'items', Steps: 'steps', Inbox: 'inbox', Context: 'context', Quotes: 'quotes', Scratch: 'scratch' };
 const KEY_OF = { Context: r => r.kind + '|' + r.key, Quotes: r => r.text };
@@ -26,13 +26,24 @@ const $ = sel => document.querySelector(sel);
 
 // Collect { formType, formKey, fieldName, value } for every named input inside [data-form]
 // elements and [data-step-input] inputs in `el`. Used to survive a full innerHTML swap.
+// Only fields Cy actually changed are kept: an untouched field must show the latest saved value.
+const isTouched = field => {
+  if (field.type === 'hidden') return field.value !== (field.dataset.initial || '');
+  if (field.tagName === 'SELECT') {
+    const initial = Array.from(field.options).findIndex(o => o.defaultSelected);
+    return field.selectedIndex !== Math.max(initial, 0);
+  }
+  return field.value !== field.defaultValue;
+};
 function snapshotInputs(el) {
   const inputs = [];
   el.querySelectorAll('[data-form]').forEach(form => {
     const formType = form.dataset.form;
     const formKey = form.dataset.id || form.dataset.area || '';
+    M.clearDrafts(formType, formKey);
+    if (form.dataset.closed) return; // saved or cancelled: nothing to carry over
     form.querySelectorAll('input, select, textarea').forEach(field => {
-      if (field.name) inputs.push({ formType, formKey, fieldName: field.name, value: field.value });
+      if (field.name && isTouched(field)) inputs.push({ formType, formKey, fieldName: field.name, value: field.value });
     });
   });
   el.querySelectorAll('[data-step-input]').forEach(field => {
@@ -50,6 +61,11 @@ function restoreInputs(el, drafts) {
       const v = drafts[formType + '|' + formKey + '|' + field.name];
       if (v !== undefined) field.value = v;
     });
+    form.querySelectorAll('[data-wp]').forEach(wp => {
+      const newName = wp.querySelector('.wp-new-input').value;
+      wpShow(wp, wpHidden(wp).value);
+      if (newName) wpOpenNew(wp, newName);
+    });
   });
   el.querySelectorAll('[data-step-input]').forEach(field => {
     const v = drafts['step|' + field.dataset.stepInput + '|__v'];
@@ -57,12 +73,34 @@ function restoreInputs(el, drafts) {
   });
 }
 
+// Swapping the page's HTML between a press and its release makes the browser drop the click,
+// so redraws that land mid-press wait for the release (at most a second).
+let pointerDown = false;
+let afterPress = [];
+function endPress() {
+  pointerDown = false;
+  const waiting = afterPress;
+  afterPress = [];
+  waiting.forEach(fn => fn());
+}
+function whenReleased(fn) {
+  if (!pointerDown) { fn(); return; }
+  if (!afterPress.length) setTimeout(endPress, 1000);
+  if (!afterPress.includes(fn)) afterPress.push(fn);
+}
+document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
+// The click fires right after the release, so wait one tick for it.
+['pointerup', 'pointercancel'].forEach(type => document.addEventListener(type, () => { pointerDown = false; setTimeout(endPress, 0); }, true));
+
 function render() {
   if (state.ui.dragging) return;
+  if (pointerDown) { whenReleased(render); return; }
   const now = new Date(), today = M.todayIso(now), nowIso = api.localIso(now);
   $('#today-big').textContent = M.weekdayOf(today) + ' ' + today.slice(5, 7) + '.' + today.slice(8);
   const route = (location.hash.replace(/^#\/?/, '') || '').split('?')[0];
-  if (!state.ui.scratchDate || state.ui.scratchDate > today) state.ui.scratchDate = today;
+  // Quick Notes follows the calendar: a page left open overnight moves on to the new day.
+  if (!state.ui.scratchDate || state.ui.scratchDate > today || (state.ui.scratchDate === state.ui.lastToday && state.ui.lastToday !== today)) state.ui.scratchDate = today;
+  state.ui.lastToday = today;
 
   // If a scratch input has focus, capture its current value so typing is never lost.
   const scratchActive = document.activeElement && document.activeElement.dataset.scratchInput !== undefined;
@@ -93,7 +131,7 @@ function render() {
   else if (route === 'inbox') view.innerHTML = renderInbox(state);
   else view.innerHTML = renderLanding(state, today, nowIso);
   restoreInputs(view, M.loadDrafts());
-
+  if (state.ui.editing && state.ui.editMore === state.ui.editing) view.querySelectorAll('[data-form="edit-item"]').forEach(form => showEditMore(form, true));
 
   // Restore value and focus to the active scratch input.
   if (scratchSnap) {
@@ -186,6 +224,7 @@ function persist() { api.saveCache(state.data); Q.save(state.queue); }
 // ---------- scratch ----------
 function saveScratchRowQuiet(row) {
   const idx = state.data.scratch.findIndex(r => r.id === row.id);
+  if (idx >= 0) row = { ...row, updated: M.stampAfter(state.data.scratch[idx].updated, row.updated) };
   if (idx >= 0) state.data.scratch[idx] = row; else state.data.scratch.push(row);
   state.queue = Q.enqueue(state.queue, { id: M.newId('op'), kind: 'upsert', payload: { tab: 'Scratch', rows: [row] } });
   persist();
@@ -197,11 +236,19 @@ function redrawScratch() {
   const date = state.ui.scratchDate || today;
   const rows = M.scratchForDate(state.data.scratch, date);
   const html = renderScratch(rows, date, today);
+  const ae = document.activeElement;
+  const focused = ae && ae.dataset.scratchInput !== undefined ? { id: ae.dataset.id, value: ae.value, sel: ae.selectionStart } : null;
+  if (focused && focused.id === '__new') ae.value = ''; // the swap blurs it, which would save it as a note
   document.querySelectorAll('.scratch-panel').forEach(panel => {
     const tmp = document.createElement('div');
     tmp.innerHTML = html;
     panel.replaceWith(tmp.firstElementChild);
   });
+  if (focused) {
+    const all = Array.from(document.querySelectorAll(`[data-scratch-input][data-id="${CSS.escape(focused.id)}"]`));
+    const el = all.find(e => e.offsetParent !== null) || all[0];
+    if (el) { el.value = focused.value; el.focus(); el.setSelectionRange(focused.sel, focused.sel); }
+  }
 }
 
 function focusScratchBullet(id) {
@@ -270,36 +317,51 @@ function scratchDeleteBullet(el) {
   }
 }
 
-function scratchCreateFirst(text) {
+// Leaving the empty last line with text in it: save the note now, redraw once any click has landed.
+function scratchCreateFirst(input, text) {
   const date = state.ui.scratchDate || M.todayIso();
   const sorted = M.scratchForDate(state.data.scratch, date);
   const lastId = sorted.length ? sorted[sorted.length - 1].id : null;
   const row = { ...M.insertAfter(state.data.scratch, date, lastId, nowIso()), text };
+  input.dataset.id = row.id;
   saveScratchRowQuiet(row);
-  redrawScratch();
+  setTimeout(() => whenReleased(redrawScratch), 0);
 }
 
 function saveRows(tab, rows) {
   if (!rows.length) return;
-  if (TAB_KEY[tab]) applyRows(state.data, tab, rows);
+  if (TAB_KEY[tab]) {
+    const keyOf = KEY_OF[tab] || (r => r.id);
+    const before = new Map(state.data[TAB_KEY[tab]].map(r => [String(keyOf(r)), r.updated]));
+    rows = rows.map(r => (r.updated ? { ...r, updated: M.stampAfter(before.get(String(keyOf(r))), r.updated) } : r));
+    applyRows(state.data, tab, rows);
+  }
   state.queue = Q.enqueue(state.queue, { id: M.newId('op'), kind: 'upsert', payload: { tab, rows } });
   persist();
   render();
   flushSoon();
 }
 
+// Changes that reach the Sheet while a reload is on its way: that reload may be missing them.
+const reloads = new Set();
 async function refresh() {
+  const sentMeanwhile = [];
+  reloads.add(sentMeanwhile);
   try {
     const fresh = await api.loadAll();
-    state.data = applyQueued(Object.assign(empty(), {
+    const data = Object.assign(empty(), {
       items: fresh.items, steps: fresh.steps, inbox: fresh.inbox, quotes: fresh.quotes, context: fresh.context,
       scratch: fresh.scratch || []
-    }));
+    });
+    sentMeanwhile.forEach(op => applyRows(data, op.payload.tab, op.payload.rows));
+    state.data = applyQueued(data);
     state.lastSync = new Date();
     if (state.sync !== 'saving') state.sync = state.queue.ops.length ? 'offline' : 'synced';
     persist();
   } catch (e) {
     state.sync = navigator.onLine === false ? 'offline' : 'error';
+  } finally {
+    reloads.delete(sentMeanwhile);
   }
   render();
 }
@@ -315,10 +377,15 @@ async function flush() {
   const r = await Q.flush(snapshot, api.sendOp);
   // Failed ops stay; ops added while we were sending are kept after them.
   const snapIds = new Set(snapshot.ops.map(o => o.id));
-  state.queue = { ops: [...r.state.ops, ...state.queue.ops.filter(o => !snapIds.has(o.id))] };
+  const failedIds = new Set(r.state.ops.map(o => o.id));
+  const sentOps = snapshot.ops.filter(o => o.kind === 'upsert' && !failedIds.has(o.id));
+  reloads.forEach(list => list.push(...sentOps));
+  const added = state.queue.ops.filter(o => !snapIds.has(o.id));
+  state.queue = { ops: [...r.state.ops, ...added] };
   state.sync = r.failed ? 'offline' : 'synced';
   state.flushing = false;
   persist();
+  if (added.length) flushSoon();
   if (hadCapture && r.sent) await refresh(); else render();
 }
 
@@ -366,10 +433,7 @@ function hideToast() {
   clearTimeout(toastTimer);
   const el = $('#toast');
   el.classList.remove('visible');
-  const done = () => { el.hidden = true; el.removeEventListener('transitionend', done); };
-  el.addEventListener('transitionend', done);
-  // Fallback if reduced-motion kills the transition
-  setTimeout(() => { if (!el.hidden) { el.hidden = true; el.removeEventListener('transitionend', done); } }, 300);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 300); // after the fade; showToast cancels it
   toastUndo = null;
 }
 function undoToast() {
@@ -550,7 +614,7 @@ function toggleItem(id) {
     const chk = document.querySelector(`[data-act="toggle-item"][data-id="${CSS.escape(id)}"]`);
     if (chk) {
       animateOnce(chk, 'pop');
-      const card = chk.closest('.wk-card');
+      const card = chk.closest('.desk-row');
       if (card) animateOnce(card, 'just-done');
     }
   }
@@ -564,7 +628,7 @@ function toggleStep(id) {
     const chk = document.querySelector(`[data-act="toggle-step"][data-id="${CSS.escape(id)}"]`);
     if (chk) {
       animateOnce(chk, 'pop');
-      const card = chk.closest('.wk-card');
+      const card = chk.closest('.desk-row');
       if (card) animateOnce(card, 'just-done');
     }
   }
@@ -589,12 +653,11 @@ function addStep(itemId) {
 function acceptInbox(form) {
   const row = state.data.inbox.find(r => r.id === form.dataset.id);
   const f = new FormData(form);
-  form.reset();
-  M.clearDrafts('accept', form.dataset.id || '');
   const where = String(f.get('where') || '');
   const parentId = String(f.get('parentId') || '');
   const errEl = form.querySelector('[data-error]');
   if (!where && !parentId) { errEl.textContent = 'Choose where this goes first.'; errEl.hidden = false; return; }
+  form.dataset.closed = '1';
   const [area, group] = where.split('/');
   const parent = parentId ? state.data.items.find(i => i.id === parentId) : null;
   const chosen = {
@@ -602,7 +665,7 @@ function acceptInbox(form) {
     date: String(f.get('date') || ''), time: String(f.get('time') || ''), type: String(f.get('type') || 'deadline'), parentId, steps: []
   };
   const r = M.acceptCapture(row, chosen, nowIso());
-  if (r.log.some(l => l.field === 'group') && !parent) {
+  if (r.log.some(l => l.field === 'group') && chosen.group && !parent) {
     const word = (row.text.toLowerCase().match(/[a-z][a-z0-9-]{2,}/g) || []).find(w => !STOP.has(w));
     if (word) state.ui.offer = { word, group: chosen.group, area: chosen.area };
   }
@@ -628,15 +691,23 @@ function saveItemEdit(form) {
   const it = state.data.items.find(i => i.id === form.dataset.id);
   if (!it) return;
   const f = new FormData(form);
-  form.reset();
-  M.clearDrafts('edit-item', form.dataset.id || '');
   const edited = M.applyItemEdit(it, {
     title: f.get('title'), date: f.get('date') || '', time: f.get('time') || '',
     type: f.get('type'), where: f.get('where'),
     notes: f.has('notes') ? f.get('notes') : undefined
   }, nowIso());
-  state.ui.editing = null;
+  closeEdit();
   saveRows('Items', [edited]);
+}
+// Saved or cancelled either way: drop what was typed, so the next edit starts from the saved item.
+function closeEdit() {
+  document.querySelectorAll('[data-form="edit-item"]').forEach(form => { form.dataset.closed = '1'; });
+  state.ui.editing = null;
+  state.ui.editMore = null;
+}
+function showEditMore(form, on) {
+  form.querySelector('.wk-edit-more').hidden = !on;
+  form.querySelector('[data-act="toggle-edit-more"]').textContent = on ? '\u25c2 less' : 'more \u25b8';
 }
 
 
@@ -644,35 +715,46 @@ const AREAS = new Set(['school', 'life', 'projects']);
 function currentArea() { const r = (location.hash.replace(/^#\/?/, '') || '').split('?')[0]; return AREAS.has(r) ? r : ''; }
 
 // ---------- where picker ----------
-function wpPickArea(pill) {
-  const wp = pill.closest('[data-wp]');
-  if (!wp) return;
-  const area = pill.dataset.wpArea;
-  const fieldName = wp.dataset.wpField;
-  // Update pill states
+const wpHidden = wp => wp.querySelector(`input[name="${CSS.escape(wp.dataset.wpField)}"]`);
+const wpArea = wp => { const on = wp.querySelector('.wp-pill.on'); return on ? on.dataset.wpArea : ''; };
+
+// Make the pills, the group list and the hidden value all say `where` ("area/group").
+function wpShow(wp, where) {
+  const [area, group] = (where || '').split('/');
+  wpHidden(wp).value = where || '';
   wp.querySelectorAll('.wp-pill').forEach(p => {
     const on = p.dataset.wpArea === area;
     p.classList.toggle('on', on);
     p.setAttribute('aria-pressed', String(on));
   });
-  // Rebuild group dropdown
-  const groups = groupsFor(state.data.context, area);
+  const newInput = wp.querySelector('.wp-new-input');
+  newInput.placeholder = area === 'projects' ? 'project name' : 'group name';
+  newInput.value = '';
+  wp.querySelector('.wp-new').hidden = true;
   let sel = wp.querySelector('.wp-group');
+  if (!area) { if (sel) sel.remove(); return; }
   if (!sel) {
     sel = document.createElement('select');
     sel.className = 'wp-group';
     sel.dataset.wpGroup = '';
     wp.querySelector('.wp-pills').after(sel);
   }
-  const newLbl = area === 'projects' ? '+ new project' : '+ new group';
-  sel.innerHTML = `<option value="">none</option>` + groups.map(g => `<option value="${esc(g.key)}">${esc(g.name)}</option>`).join('') + `<option value="__new">${newLbl}</option>`;
-  const newInput = wp.querySelector('.wp-new-input');
-  if (newInput) newInput.placeholder = area === 'projects' ? 'project name' : 'group name';
-  // Update hidden input
-  const hidden = wp.querySelector(`input[name="${CSS.escape(fieldName)}"]`);
-  if (hidden) hidden.value = area + '/';
+  sel.innerHTML = groupOptions(state.data.context, area, group);
+}
+
+function wpOpenNew(wp, name = '') {
+  const sel = wp.querySelector('.wp-group');
+  if (sel) sel.value = '__new';
+  wp.querySelector('.wp-new').hidden = false;
+  wp.querySelector('.wp-new-input').value = name;
+}
+
+function wpPickArea(pill) {
+  const wp = pill.closest('[data-wp]');
+  if (!wp) return;
+  wpShow(wp, pill.dataset.wpArea + '/');
   wpSync(wp);
-  if (fieldName === 'cap-where') {
+  if (wp.dataset.wpField === 'cap-where') {
     const cap = $('#capture');
     if (cap) { cap.focus(); cap.setSelectionRange(cap.value.length, cap.value.length); }
   }
@@ -682,44 +764,27 @@ function wpGroupChange(sel) {
   const wp = sel.closest('[data-wp]');
   if (!wp) return;
   if (sel.value === '__new') {
-    const newDiv = wp.querySelector('.wp-new');
-    const newInp = wp.querySelector('.wp-new-input');
-    if (newDiv) newDiv.hidden = false;
-    if (newInp) newInp.focus();
+    wpOpenNew(wp);
+    wp.querySelector('.wp-new-input').focus();
     return;
   }
-  const fieldName = wp.dataset.wpField;
-  const hidden = wp.querySelector(`input[name="${CSS.escape(fieldName)}"]`);
-  const activeArea = wp.querySelector('.wp-pill.on');
-  if (hidden && activeArea) hidden.value = activeArea.dataset.wpArea + '/' + sel.value;
+  wpShow(wp, wpArea(wp) + '/' + sel.value);
   wpSync(wp);
 }
 
 function wpNewAdd(wp) {
-  const newInp = wp.querySelector('.wp-new-input');
-  const name = newInp ? newInp.value.trim() : '';
-  if (!name) return;
-  const activeArea = wp.querySelector('.wp-pill.on');
-  const area = activeArea ? activeArea.dataset.wpArea : '';
-  if (!area) return;
-  const rows = M.newGroupRows(state.data.context, area, name);
+  const area = wpArea(wp);
+  const rows = area ? M.newGroupRows(state.data.context, area, wp.querySelector('.wp-new-input').value) : [];
   if (!rows.length) return;
+  const where = area + '/' + rows[0].key;
+  // Set the choice first: saving redraws the page, and the redraw carries this form's values over.
+  wpShow(wp, where);
   saveRows('Context', rows);
-  const newKey = rows[0].key;
-  const sel = wp.querySelector('.wp-group');
-  if (sel) {
-    const lbl = area === 'projects' ? '+ new project' : '+ new group';
-    sel.innerHTML = `<option value="">none</option>` +
-      groupsFor(state.data.context, area).map(g => `<option value="${esc(g.key)}">${esc(g.name)}</option>`).join('') +
-      `<option value="__new">${lbl}</option>`;
-    sel.value = newKey;
-  }
-  const fieldName = wp.dataset.wpField;
-  const hidden = wp.querySelector(`input[name="${CSS.escape(fieldName)}"]`);
-  if (hidden) hidden.value = area + '/' + newKey;
-  const newDiv = wp.querySelector('.wp-new');
-  if (newDiv) newDiv.hidden = true;
-  if (newInp) newInp.value = '';
+  if (wp.isConnected) { wpShow(wp, where); wpSync(wp); } // the add box is not redrawn
+}
+
+function wpNewCancel(wp) {
+  wpShow(wp, wpArea(wp) + '/');
   wpSync(wp);
 }
 
@@ -770,7 +835,7 @@ document.addEventListener('click', (e) => {
     const it = state.data.items.find(i => i.id === id);
     if (it) {
       const prevStatus = it.status;
-      const card = el.closest('.wk-card');
+      const card = el.closest('.desk-row');
       const doSave = () => {
         saveRows('Items', [{ ...it, status: 'archived', updated: nowIso() }]);
         toastUndo = () => {
@@ -809,7 +874,7 @@ document.addEventListener('click', (e) => {
   if (act === 'accept-suggestion') acceptSuggestion(id);
   if (act === 'use-alt') {
     const field = el.closest('form').querySelector(`[name="${el.dataset.field}"]`);
-    if (field) { field.value = el.dataset.value; const lbl = field.closest('label') || field.closest('.unsure'); if (lbl) lbl.classList.remove('unsure'); }
+    if (field) { field.value = el.dataset.value; const wp = field.closest('[data-wp]'); if (wp) wpShow(wp, field.value); const lbl = field.closest('label') || field.closest('.unsure'); if (lbl) lbl.classList.remove('unsure'); }
   }
   if (act === 'wp-new-add') { const wp = el.closest('[data-wp]'); if (wp) wpNewAdd(wp); }
   if (act === 'offer-no') { state.ui.offer = null; render(); }
@@ -819,14 +884,13 @@ document.addEventListener('click', (e) => {
   }
   if (act === 'undo-toast') undoToast();
   if (act === 'dismiss-toast') hideToast();
-  if (act === 'toggle-edit-more') { const more = el.closest('form').querySelector('.wk-edit-more'); more.hidden = !more.hidden; el.textContent = more.hidden ? 'more \u25b8' : '\u25c2 less'; }
-  if (act === 'edit-item') { state.ui.editing = state.ui.editing === id ? null : id; if (state.ui.editing) state.ui.open[id] = true; render(); if (state.ui.editing) { const ti = document.querySelector('.wk-title-input'); if (ti) { ti.focus(); ti.setSelectionRange(ti.value.length, ti.value.length); } } }
-  if (act === 'clear-done-week') {
+  if (act === 'toggle-edit-more') { const form = el.closest('form'), on = form.querySelector('.wk-edit-more').hidden; showEditMore(form, on); state.ui.editMore = on ? form.dataset.id : null; }
+  if (act === 'edit-item') { if (state.ui.editing === id) closeEdit(); else { state.ui.editing = id; state.ui.editMore = null; } if (state.ui.editing) state.ui.open[id] = true; render(); if (state.ui.editing) { const ti = document.querySelector('.wk-title-input'); if (ti) { ti.focus(); ti.setSelectionRange(ti.value.length, ti.value.length); } } }
+  if (act === 'clear-done-today') {
     const today = M.todayIso();
-    const days = M.groupByDay(state.data.items, state.data.steps, today, 7);
-    const weekItems = days.flatMap(d => d.items).filter(i => i.kind !== 'step');
+    const todayItems = M.groupByDay(state.data.items, state.data.steps, today, 1)[0].items.filter(i => i.kind !== 'step');
     const seen = new Set();
-    const doneIds = weekItems
+    const doneIds = todayItems
       .filter(i => !i.occurrence && i.status === 'done' && !seen.has(i.id) && seen.add(i.id))
       .map(i => i.id);
     if (!doneIds.length) return;
@@ -894,38 +958,23 @@ document.addEventListener('submit', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(currentArea()); }
-  if (e.key === 'Escape' && state.ui.editing) { M.clearDrafts('edit-item', state.ui.editing); state.ui.editing = null; render(); return; }
+  // Typing a new group's name: Enter adds the group, Escape backs out. Neither touches the form around it.
+  if (e.target.classList && e.target.classList.contains('wp-new-input') && (e.key === 'Enter' || e.key === 'Escape')) {
+    e.preventDefault();
+    const wp = e.target.closest('[data-wp]');
+    if (e.key === 'Enter') wpNewAdd(wp); else wpNewCancel(wp);
+    return;
+  }
+  if (e.key === 'Escape' && state.ui.editing) { closeEdit(); render(); return; }
   if (e.key === 'Escape' && !$('#palette').hidden) closePalette();
+  if (e.key === 'Enter' && e.target.tagName === 'BUTTON') return; // Enter on a button presses that button
   if (e.target.id === 'capture' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); capGuess ? fileCapture() : sendCapture(); }
   if (e.target.closest && e.target.closest('.cap-grid') && e.key === 'Enter') { e.preventDefault(); fileCapture(); return; }
-  if (e.key === 'Enter' && !e.shiftKey && e.target.closest && e.target.closest('#palette')) {
-    const act = e.target.dataset && e.target.dataset.act;
-    if (act !== 'close-palette' && act !== 'send-capture' && act !== 'toggle-cap-expand') { e.preventDefault(); fileCapture(); return; }
-  }
   if (e.target.closest && e.target.closest('[data-form="edit-item"]') && e.key === 'Enter') { if (e.shiftKey && e.target.tagName === 'TEXTAREA') return; e.preventDefault(); saveItemEdit(e.target.closest('[data-form="edit-item"]')); return; }
   if (e.target.dataset && e.target.dataset.stepInput && e.key === 'Enter') { e.preventDefault(); addStep(e.target.dataset.stepInput); }
   if (e.target.dataset && e.target.dataset.scratchInput !== undefined) {
     if (e.key === 'Enter') { e.preventDefault(); scratchEnter(e.target); }
     if (e.key === 'Backspace' && !e.target.value) { e.preventDefault(); scratchDeleteBullet(e.target); }
-  }
-  if (e.target.classList && e.target.classList.contains('wp-new-input')) {
-    if (e.key === 'Enter') { e.preventDefault(); const wp = e.target.closest('[data-wp]'); if (wp) wpNewAdd(wp); }
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      const wp = e.target.closest('[data-wp]');
-      if (wp) {
-        const sel = wp.querySelector('.wp-group');
-        if (sel) sel.value = '';
-        const newDiv = wp.querySelector('.wp-new');
-        if (newDiv) newDiv.hidden = true;
-        e.target.value = '';
-        const activeArea = wp.querySelector('.wp-pill.on');
-        const fieldName = wp.dataset.wpField;
-        const hidden = wp.querySelector(`input[name="${CSS.escape(fieldName)}"]`);
-        if (hidden && activeArea) hidden.value = activeArea.dataset.wpArea + '/';
-        wpSync(wp);
-      }
-    }
   }
 });
 document.addEventListener('input', (e) => {
@@ -981,7 +1030,7 @@ document.addEventListener('focusout', (e) => {
     if (!e.target.isConnected) return; // removed from DOM by redrawScratch — skip
     const id = e.target.dataset.id;
     const text = e.target.value.trim();
-    if (id === '__new') { if (text) setTimeout(() => scratchCreateFirst(text), 0); }
+    if (id === '__new') { if (text) scratchCreateFirst(e.target, text); }
     else flushScratchSave(id, text);
     setTimeout(() => {
       if (!document.activeElement || document.activeElement.dataset.scratchInput === undefined) {
@@ -1032,7 +1081,7 @@ document.addEventListener('drop', (e) => {
 });
 document.addEventListener('dragend', () => {
   state.ui.dragging = null;
-  document.querySelectorAll('.wk-card.dragging').forEach(c => c.classList.remove('dragging'));
+  document.querySelectorAll('.dragging').forEach(c => c.classList.remove('dragging'));
   document.querySelectorAll('.wk-col.drop').forEach(c => c.classList.remove('drop'));
   render();
 });

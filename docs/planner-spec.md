@@ -83,7 +83,7 @@ Top to bottom, on a laptop:
 
 | Part | What it shows | What you can do |
 |---|---|---|
-| **Today list** (right, wide) | Heading row: "Today" in the display font, the date in red mono, "N planned · N done" on the right, over a 2px red rule. Then notebook-style rows (no boxes): checkbox, bold title, "↻N" in amber if it was carried over from N days ago, star and trash (appear on hover), and mono meta on the right: `area · group · TAG`. Steps show as rows with "↳ parent title". Empty: "Nothing due today." | Check off. Click a title to edit it inline. Star / delete on hover. Drag a row to a rail day. "+ add to today" under the list opens the add box with today's date filled in. |
+| **Today list** (right, wide) | Heading row: "Today" in the display font, the date in red mono, "N planned · N done" on the right (with **clear done** before it once something is checked), over a 2px red rule. Then notebook-style rows (no boxes): checkbox, bold title, "↻N" in amber if it was carried over from N days ago, star and trash (appear on hover), and mono meta on the right: `area · group · TAG`. Steps show as rows with "↳ parent title". Empty: "Nothing due today." | Check off. Click a title to edit it inline. Star / delete on hover. Drag a row to a rail day. "+ add to today" under the list opens the add box with today's date filled in. |
 | **Coming up rail** (left, 320px) | Six small cards, tomorrow through day 6. Each: "MON 22 · tomorrow" in mono, a load readout (4 dots filling up to the open count, then the number; turns School-red at 5+), then up to 3 open titles with an area-colored dot, then "+N more". Empty day: "free". Done items are not shown in the rail. | Click the day header or "+N more" to expand that one day to full rows (one day open at a time). Drag rows between days or onto Today. While dragging, the target gets a dashed blue border, and an empty day reads "drop here". |
 
 **What lands on Today** (from `groupByDay` in `js/model.js`):
@@ -93,7 +93,7 @@ Top to bottom, on a laptop:
 3. Starred open items from any other date or no date, pinned here with their real date shown in the meta ("DUE THU 12.24").
 4. Weekly repeating items whose weekday is today.
 5. Dated steps for today, plus overdue undone dated steps.
-6. Items checked off today stay, crossed out, at the bottom.
+6. Items checked off today stay, crossed out, at the bottom, including overdue and starred ones that belong to another date. **clear done** clears them (undoable).
 
 **Today's order:** not-done first, then starred, then School → Projects → Life, then timed before untimed (by time), then steps after their area's items, then the order they were added. Days on the rail sort overdue first, then by time.
 
@@ -141,7 +141,8 @@ A notepad for one day, in the home sidebar. Header: "Quick Notes" plus "SUN 12.2
 | Add a task | Anywhere | **+ add task**, ⌘K / Ctrl+K, or "+ add to today" | Add box opens (5.1) | — |
 | Check off an item | Today list, rail (expanded), area card "Mark done" | Click the checkbox | Status → done, checkbox pops. On the home page it stays crossed out; on area pages it disappears. | Click again |
 | Check off a step | Today list, area card | Checkbox | Step done; parent's progress updates | Click again |
-| Edit an item | Home: click the title. Area page: Edit button | Inline form: title and description first; "more ▸" shows Date, Time, Type, Where | Enter saves (Shift+Enter = new line in description), Esc closes. Weekly items can't change date. | No |
+| Edit an item | Home: click the title. Area page: Edit button | Inline form: title and description first; "more ▸" shows Date, Time, Type, Where | Enter saves (Shift+Enter = new line in description), Esc closes. Weekly items can't change date. The date shown is always the real one, even for overdue and starred rows. Enter on a button presses that button instead of saving. | No |
+| Clear finished tasks | Today list | **clear done** in the heading row | Today's checked items → `cleared` | Yes, toast |
 | Star | Home: hover star. Area card: ☆ Star | Toggle | Starred items sit at the top of Today every day until done or unstarred | Click again |
 | Delete | Home rows only (hover trash) | Click | Status → archived, "Deleted · undo" toast | Yes, toast |
 | Reschedule | Home: Today list and rail | Drag a row onto another day | Date changes, "Moved to MON 12.22" in the status bar. Weekly repeats and starred pins can't be dragged. Laptop only. | No (drag it back) |
@@ -166,7 +167,7 @@ A notepad for one day, in the home sidebar. Header: "Quick Notes" plus "SUN 12.2
 4. **inbox instead** sends the raw text to Inbox to sort later.
 5. Opening the box from an area page presets that area. Opening it from "+ add to today" presets today's date; a date you say ("thursday") wins over it.
 6. A paste longer than 3 lines or 2,000 characters can only go to Inbox.
-7. "for the <item>, <text>" or "add to <item>: <text>" adds a step under that existing item.
+7. "for the <item>, <text>" or "add to <item>: <text>" adds a step under that existing item. A date in the text becomes the step's date.
 
 ### 5.2 What the parser understands
 
@@ -192,7 +193,9 @@ A notepad for one day, in the home sidebar. Header: "Quick Notes" plus "SUN 12.2
 
 - Every change shows on screen first, goes into a local queue (`sokogen-queue-v1`), and is sent 0.4 s later. Failed sends stay queued and retry every 30 s, when the browser comes back online, and when the tab becomes visible.
 - The last good load is cached (`sokogen-cache-v1`), so the page opens with data even offline.
-- The Sheet merges rows by key; the one with the newer `updated` time wins.
+- The Sheet merges rows by key; the one with the newer `updated` time wins. Stamps are whole seconds, so a second change to the same row within one second is stamped a second later (`stampAfter`).
+- A reload that was already on its way when a change was saved can't undo that change on screen.
+- Redraws wait until the mouse button is released, so a redraw never swallows a click.
 - Theme override is stored in `sokogen-theme-v2`.
 
 ---
@@ -315,6 +318,7 @@ Not fixed (this was read-only). Each is small and would make a one-item prompt.
 | 5 | **Backend still treats `cleared` items as open** when matching "for the X, …" captures to a parent. | `apps-script/Code.js` `doPost` | Known; waiting for the next deploy. |
 | 6 | **Only a light `theme-color` meta** (#F3F3F7), so the phone's browser bar stays light in dark mode. Batch 2 planned dark/light metas. | `index.html` | Planned but not in the code. |
 | 7 | **Life is two sections** ("Deadlines and plans", "Every week"). The Nov 11 decision and North Star say one flat list. | `js/views/area.js` | Not built yet (gap #26). |
+| 8 | **Fixed Dec 23, along with bugs 2 and 3.** Every button was clicked through on a local copy. Editing an overdue or starred task moved it to today; a second edit showed the old title; fast check/uncheck or delete/undo didn't reach the Sheet; new groups and Inbox alternatives weren't picked; area cards had lost their date-box styling. Full list in the pull request. | `js/main.js`, `js/model.js`, `js/views/`, `css/app.css` | Mostly older than the desk. |
 
 ## 11. North Star items not built yet
 

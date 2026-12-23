@@ -62,7 +62,7 @@ textarea { font-size: 17px; resize: vertical; }
 .cap-pending { color: var(--unsure); }
 /* where picker */
 .wp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.wp-pills { display: flex; gap: 6px; }
+.wp-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .wp-pill { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 0 12px; border-radius: var(--r-8); border: 1px solid var(--line-strong); background: transparent; cursor: pointer; font-size: 13px; font-weight: 600; transition: background var(--t-150), border-color var(--t-150); }
 .wp-pill:focus-visible { outline: 2px solid var(--btn); outline-offset: 2px; }
 .wp-pill.area-school.on { background: var(--school); color: var(--btn-text); border-color: var(--school); }
@@ -181,7 +181,7 @@ button.wk-title:focus-visible { outline: none; }
 .wk-parent { align-self: flex-start; background: none; border: 0; padding: 0; font-family: var(--font-mono); font-size: 10px; color: var(--area); cursor: pointer; text-align: left; overflow-wrap: anywhere; }
 .wk-parent:hover { text-decoration: underline; }
 .wk-card.editing { border-color: var(--area); z-index: 5; transform: none; }
-.wk-card.dragging { opacity: .4; }
+.dragging { opacity: .4; }
 .wk-col.drop { outline: 1.5px dashed var(--projects); outline-offset: -1.5px; border-radius: var(--r-8); }
 .wk-tools { display: inline-flex; gap: 6px; align-items: center; }
 @media (hover: none) { .wk-star:not(.on) { opacity: .75; } }
@@ -192,8 +192,9 @@ button.wk-title:focus-visible { outline: none; }
 @keyframes wk-leaving { 0% { opacity: 1; max-height: 500px; } 100% { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; } }
 .chk.pop { animation: wk-pop var(--t-150) var(--ease-out); }
 .wk-card.just-done .wk-title { text-decoration: none; background-image: linear-gradient(var(--dim), var(--dim)); background-repeat: no-repeat; background-position: 0 50%; background-size: 0% 1px; animation: wk-strike var(--t-300) var(--ease-out) forwards; }
-.wk-card.settle { animation: wk-settle var(--t-200) var(--ease-out) both; }
-.wk-card.leaving { animation: wk-leaving var(--t-150) var(--ease-out) forwards; overflow: hidden; pointer-events: none; }
+.desk-row.just-done .desk-row-title { text-decoration: none; background-image: linear-gradient(var(--dim), var(--dim)); background-repeat: no-repeat; background-position: 0 50%; background-size: 0% 1px; animation: wk-strike var(--t-300) var(--ease-out) forwards; }
+.desk-row.settle, .wk-card.settle { animation: wk-settle var(--t-200) var(--ease-out) both; }
+.desk-row.leaving, .wk-card.leaving { animation: wk-leaving var(--t-150) var(--ease-out) forwards; overflow: hidden; pointer-events: none; }
 .wk-title-input { font-size: 14px; font-weight: 600; width: 100%; }
 .wk-edit-more { display: flex; flex-direction: column; gap: 9px; }
 .wk-edit-more[hidden] { display: none; }
@@ -259,6 +260,11 @@ button.wk-title:focus-visible { outline: none; }
 .card { border-radius: var(--r-18); overflow: hidden; }
 .card-head { width: 100%; border: 0; background: transparent; text-align: left; padding: 16px 20px; display: flex; gap: 16px; align-items: center; cursor: pointer; }
 .card-head:hover { background: var(--hover); }
+.dayblock { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 52px; padding: 7px 0; border-radius: var(--r-12); border: 1px solid var(--line-strong); align-self: start; }
+.dayblock .wd { font-family: var(--font-mono); font-size: 10px; font-weight: 700; letter-spacing: .16em; color: var(--date); }
+.dayblock .num { font-family: var(--font-display); font-synthesis: none; font-size: 22px; line-height: 1; }
+.dayblock.today { background: var(--date); border-color: var(--date); }
+.dayblock.today .wd, .dayblock.today .num { color: var(--on-date); }
 .card-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 9px; }
 .card-title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .chev { display: inline-block; color: var(--area); transition: transform var(--t-450) var(--ease-out); }
@@ -272,7 +278,8 @@ button.wk-title:focus-visible { outline: none; }
 .progress .n { font-size: 13px; font-weight: 600; color: var(--muted); min-width: 40px; text-align: right; }
 .card-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--t-500) var(--ease-out); }
 .open .card-body { grid-template-rows: 1fr; }
-.card-body > div { overflow: hidden; }
+.card-body > div { overflow: hidden; visibility: hidden; transition: visibility var(--t-500); }
+.open .card-body > div { visibility: visible; }
 .card-inner { padding: 4px 20px 18px 88px; border-top: 1px solid var(--line); }
 .card-inner > .wk-pop { margin: 0 0 14px; padding-top: 0; border-top: 0; }
 .step { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; min-height: 46px; border-radius: var(--r-8); padding-left: 4px; }
@@ -286,6 +293,7 @@ button.wk-title:focus-visible { outline: none; }
 .form { padding: 18px 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: end; margin-bottom: 26px; }
 .form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700; }
 .form .wide { grid-column: 1 / -1; }
+@media (min-width: 701px) { .form > :has(> .wp) { grid-column: span 2; } }
 .empty { color: var(--muted); padding: 18px 2px; }
 
 /* inbox */
