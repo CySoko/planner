@@ -38,6 +38,18 @@ export function renderLanding(state, today, nowIso) {
   }).join('');
 
   return `
+  <div class="home">
+  <section class="panel remember" aria-label="Always remember">
+    <div class="orb-wrap">
+      <div class="orb" aria-hidden="true">
+        <span class="core"></span><span class="ring"></span>
+        <span class="tick t0"></span><span class="tick t1"></span><span class="tick t2"></span><span class="tick t3"></span>
+        <span class="orbit"><span class="dot"></span></span>
+      </div>
+      <span class="mono breathe-label">breathe</span>
+    </div>
+    <div class="quote">${q ? esc(q.text) : '<span class="muted">Add quotes in the Quotes tab.</span>'}</div>
+  </section>
   <section class="desk" aria-label="Desk">
     <div class="desk-rail">${railHtml}</div>
     <div class="desk-today wk-col" data-date="${d0.date}">
@@ -53,32 +65,21 @@ export function renderLanding(state, today, nowIso) {
   </section>
   <div class="grid">
     <div class="col-main">
-      <section class="panel remember" aria-label="Always remember">
-        <div class="orb-wrap">
-          <div class="orb" aria-hidden="true">
-            <span class="core"></span><span class="ring"></span>
-            <span class="tick t0"></span><span class="tick t1"></span><span class="tick t2"></span><span class="tick t3"></span>
-            <span class="orbit"><span class="dot"></span></span>
-          </div>
-          <span class="mono breathe-label">breathe</span>
-        </div>
-        <div class="quote">${q ? esc(q.text) : '<span class="muted">Add quotes in the Quotes tab.</span>'}</div>
-      </section>
-    </div>
-
-    <aside class="col-side">
       ${scratchHtml}
-      <section class="panel areas" aria-labelledby="areas-h">
-        <a class="inbox-btn" href="#/inbox"><span>Inbox</span><span><b>${newInbox}</b> to sort \u2192</span></a>
-        <h2 id="areas-h">Areas</h2>
-        ${doors}
-      </section>
+    </div>
+    <aside class="col-side">
+      <a class="inbox-btn" href="#/inbox"><span>Inbox</span><span><b>${newInbox}</b> to sort \u2192</span></a>
       <section class="stats">
         <div class="stat"><div class="n">${weekOpen.length}</div><div class="l">this week</div></div>
         <div class="stat"><div class="n" style="color:var(--date)">${weekOpen.filter(i => i.type === 'deadline').length}</div><div class="l">deadlines</div></div>
         <div class="stat"><div class="n" style="color:var(--stalled)">${stalled}</div><div class="l">stalled</div></div>
       </section>
     </aside>
+  </div>
+  <section class="panel areas" aria-labelledby="areas-h">
+    <h2 id="areas-h">Areas</h2>
+    <div class="doors">${doors}</div>
+  </section>
   </div>`;
 }
 
