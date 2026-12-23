@@ -19,7 +19,7 @@ The point of this one: a design or build prompt should start from what exists, i
 
 ## 1. The planner in one paragraph
 
-A personal planner with three **areas** (School, Life, Projects). Each area holds **items** (deadlines, events, to-dos), and each item can hold a checklist of **steps**. Things come in through one **add box** that guesses where they go, or through the **Inbox** for anything messy. The home page is a **desk**: Today's list on the right, the next six days on a rail to the left, then a calm lower band with the breathing orb, the daily quote, Quick Notes and the area doors. It's a static site (GitHub Pages) that reads and writes one Google Sheet through one Apps Script URL, and it keeps working offline.
+A personal planner with three **areas** (School, Life, Projects). Each area holds **items** (deadlines, events, to-dos), and each item can hold a checklist of **steps**. Things come in through one **add box** that guesses where they go, or through the **Inbox** for anything messy. The home page is a **desk**: Today's list on the right, the next six days on a rail to the left, the breathing orb and daily quote above them, then Quick Notes and the three area doors below. It's a static site (GitHub Pages) that reads and writes one Google Sheet through one Apps Script URL, and it keeps working offline.
 
 ```
 Browser (cysoko.github.io/planner)
@@ -79,6 +79,8 @@ The site has one page with hash routes: `#/` (home), `#/school`, `#/life`, `#/pr
 
 Top to bottom, on a laptop:
 
+**Always remember** (full width, right under the header): the breathing orb (red sphere with a ring, four ticks at 12/3/6/9 that light in turn, a small dot orbiting every 16 s, "breathe" label) and the quote of the day. If there are no quotes: "Add quotes in the Quotes tab."
+
 **The desk** (full width)
 
 | Part | What it shows | What you can do |
@@ -101,7 +103,9 @@ Top to bottom, on a laptop:
 
 | Left (wide) | Right (sidebar, 340px+) |
 |---|---|
-| **Always remember**: the breathing orb (red sphere with a ring, four ticks at 12/3/6/9 that light in turn, a small dot orbiting every 16 s, "breathe" label) and the quote of the day. If there are no quotes: "Add quotes in the Quotes tab." | **Quick Notes** (see 3.5). Then the **Areas** panel: an "Inbox · N to sort →" button, and three **doors** (School, Life, Projects), each with its next dated item, a progress bar (% of steps done across its open items), "N open" and the %. Then a **stats strip**: open items this week, deadlines this week, stalled projects. |
+| **Quick Notes** (see 3.5). | An "Inbox · N to sort →" button, then a **stats strip**: open items this week, deadlines this week, stalled projects. |
+
+**Areas** (full width, last): three **doors** side by side (School, Life, Projects), each with its next dated item, a progress bar (% of steps done across its open items), "N open" and the %. They stack on phones.
 
 ### 3.3 Area pages (`#/school`, `#/life`, `#/projects`)
 
@@ -125,7 +129,7 @@ Top to bottom, on a laptop:
 
 ### 3.5 Quick Notes
 
-A notepad for one day, in the home sidebar. Header: "Quick Notes" plus "SUN 12.21", then **clear done** (only visible when something is checked), ‹ › to step through days (can't go past today), and **today** when looking at another day.
+A notepad for one day, on the home page under the desk. Header: "Quick Notes" plus "SUN 12.21", then **clear done** (only visible when something is checked), ‹ › to step through days (can't go past today), and **today** when looking at another day.
 
 - Type on the empty last line to start a note. Enter makes a new line below. Backspace on an empty line deletes it (with "Line deleted · undo").
 - Text saves as you type (short delay) and on blur.
@@ -258,7 +262,7 @@ Key sizes: wordmark 32px, page title 60px, section titles 28–30px, Today headi
 - **Radius tokens:** `--r-2` through `--r-20`, plus `--r-pill`. Panels 20, cards 18, rail cards 12, buttons 10.
 - **Motion tokens:** `--t-150` … `--t-600` and `--ease-out` (cubic-bezier(.2,.8,.2,1)). The orb runs a 16 s breathe / tick / orbit loop. Checkbox pop is 150 ms. Everything stops under `prefers-reduced-motion`.
 - **No spacing tokens yet.** Gaps are hand-set (22px between big blocks, 16 in the sidebar).
-- **Layout:** max width 1320px. Desk = 320px rail + flexible Today. Lower band = main column (min 560) + sidebar (min 340), wrapping when narrow. Buttons are at least 44px tall.
+- **Layout:** max width 1320px. Desk = 320px rail + flexible Today. Lower band = main column (min 560) + sidebar (min 340), wrapping when narrow. Areas = three equal columns, one on phones. Buttons are at least 44px tall.
 - **Phone (≤ 700px):** the desk flips so Today comes first and the rail wraps into small tiles under it; tighter page padding; smaller titles. Laptop-first for now; the phone design is intentionally not done.
 
 ---
@@ -308,7 +312,7 @@ Not fixed (this was read-only). Each is small and would make a one-item prompt.
 
 | # | What's wrong | Where | Why it happened |
 |---|---|---|---|
-| 1 | **Quick Notes is invisible on phones.** The phone CSS hides the sidebar copy and shows a `.scratch-slot` that no page ever renders. | `css/app.css` phone block; `js/views/landing.js` | The slot was styled in Nov but never added to the markup. |
+| 1 | **Fixed Dec 23** (Quick Notes left the sidebar). **Quick Notes was invisible on phones.** The phone CSS hid the sidebar copy and showed a `.scratch-slot` that no page ever rendered. | `css/app.css` phone block; `js/views/landing.js` | The slot was styled in Nov but never added to the markup. |
 | 2 | **"clear done" for tasks is gone.** The handler `clear-done-week` still exists, but no button calls it since the desk replaced This Week. So nothing can set an item to `cleared`, and done items pile up crossed out on Today. | `js/views/landing.js`; `js/main.js` | The desk prompt didn't mention it, so it was dropped. |
 | 3 | **Check-off strikethrough and delete-collapse animations no longer play** on the home page. They target `.wk-card`, and desk rows are `.desk-row`. The checkbox pop still works. | `js/main.js` `toggleItem`, `toggleStep`, `delete-item`; `css/app.css` "card motion" | Same desk change. |
 | 4 | **Leftover "this week shared" CSS** (`.wk-*`) is mostly unused now. Only the edit form (`.wk-pop`, `.wk-f`…) and `.wk-col` / `.wk-parent` are still live. | `css/app.css` | Cleanup after the desk. |
