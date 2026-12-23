@@ -12,6 +12,21 @@ export function addDays(iso, n) { return fromUtc(toUtc(iso) + n * 86400000); }
 export function daysBetween(a, b) { return Math.round((toUtc(b) - toUtc(a)) / 86400000); }
 export function weekdayOf(iso) { return WD[new Date(toUtc(iso)).getUTCDay()]; }
 
+// The Sheet ignores an edit whose `updated` isn't newer than the row's, and stamps are whole seconds.
+// So a second change to a row within the same second gets the next second.
+export function stampAfter(prev, now) {
+  const a = Date.parse(prev), b = Date.parse(now);
+  if (isNaN(a) || isNaN(b) || b > a) return now;
+  const offset = now.slice(19);
+  const mins = /^[+-]/.test(offset) ? (offset[0] === '-' ? -1 : 1) * (Number(offset.slice(1, 3)) * 60 + Number(offset.slice(4, 6))) : 0;
+  return new Date((Math.floor(a / 1000) + 1) * 1000 + mins * 60000).toISOString().slice(0, 19) + offset;
+}
+
+// Entries on Today can be shown on a day that isn't theirs (overdue or starred). This is the date in the Sheet.
+export function storedDate(entry) {
+  return entry.carriedFrom ?? entry.pinnedFrom ?? entry.date;
+}
+
 export function quoteForDate(iso, quotes) {
   const active = (quotes || []).filter(q => q.active === true || String(q.active).toUpperCase() === 'TRUE');
   if (!active.length) return null;
@@ -46,6 +61,13 @@ export function groupByDay(items, steps, today, days = 7) {
     !(i.date && i.date <= today)  // not already in today (overdue or today-dated)
   ).map(i => ({ ...i, pinnedFrom: i.date || '', date: today }));
 
+  // Checked off today while showing on Today from another date (overdue or starred): stays, crossed out
+  const checkedToday = x => String(x.updated || '').slice(0, 10) === today;
+  const doneFromElsewhere = items.filter(i =>
+    i.status === 'done' && i.repeat !== 'weekly' && i.date !== today && checkedToday(i) &&
+    (i.starred || (i.date && i.date < today))
+  ).map(i => (i.date && i.date < today ? { ...i, carriedFrom: i.date, date: today } : { ...i, pinnedFrom: i.date || '', date: today }));
+
   // Dated steps whose parent is open
   const parentMap = new Map(items.map(i => [i.id, i]));
   const stepEntries = (steps || []).filter(s => {
@@ -55,12 +77,12 @@ export function groupByDay(items, steps, today, days = 7) {
   }).map(s => {
     const p = parentMap.get(s.itemId);
     const done = s.done === true;
-    if (done && s.date < today) return null; // done step dated before today: skip
-    const moved = !done && s.date < today;
-    return { kind: 'step', id: s.id, itemId: s.itemId, text: s.text, done, date: moved ? today : s.date, order: Number(s.order) || 0, parentTitle: p.title, area: p.area, group: p.group, overdue: moved || undefined, carriedFrom: moved ? s.date : undefined };
+    if (done && s.date < today && !checkedToday(s)) return null; // finished on an earlier day: skip
+    const moved = s.date < today;
+    return { kind: 'step', id: s.id, itemId: s.itemId, text: s.text, done, date: moved ? today : s.date, order: Number(s.order) || 0, parentTitle: p.title, area: p.area, group: p.group, overdue: (moved && !done) || undefined, carriedFrom: moved ? s.date : undefined };
   }).filter(Boolean);
 
-  const all = openMapped.concat(doneSingle).concat(expandRepeats(items, today, days)).concat(starredPins);
+  const all = openMapped.concat(doneSingle).concat(expandRepeats(items, today, days)).concat(starredPins).concat(doneFromElsewhere);
   return Array.from({ length: days }, (_, k) => {
     const date = addDays(today, k);
     const dayItems = all.filter(i => i.date === date && i.date <= end);
@@ -161,7 +183,9 @@ export function acceptCapture(inboxRow, chosen, now) {
     .filter(([f, g]) => String(inboxRow[g] || '') !== String(chosen[f] || ''))
     .map(([f, g]) => ({ inboxId: inboxRow.id, field: f, guessed: String(inboxRow[g] || ''), chosen: String(chosen[f] || ''), at: now }));
   if (chosen.parentId) {
-    return { items: [], steps: makeSteps(chosen.parentId, [chosen.title].concat(chosen.steps || []), now, base), inbox: { ...inboxRow, status: 'accepted' }, log };
+    const steps = makeSteps(chosen.parentId, [chosen.title].concat(chosen.steps || []), now, base);
+    if (steps.length && chosen.date) steps[0].date = chosen.date;
+    return { items: [], steps, inbox: { ...inboxRow, status: 'accepted' }, log };
   }
   const item = {
     id: newId('it'), area: chosen.area, group: chosen.group, title: chosen.title, date: chosen.date || '', time: chosen.time || '',

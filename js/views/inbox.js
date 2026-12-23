@@ -51,7 +51,7 @@ function card(r, context, openItems) {
         ${openItems.map(i => `<option value="${esc(i.id)}" ${i.id === r.guessParent ? 'selected' : ''}>${esc(i.title)}</option>`).join('')}</select></label>
     </div>
     <p class="error" data-error hidden></p>
-    <div class="row-end"><button type="button" class="btn" data-act="dismiss" data-id="${esc(r.id)}">dismiss</button>
+    <div class="row-end"><button type="button" class="btn" data-act="dismiss" data-id="${esc(r.id)}" ${pending ? 'disabled' : ''}>dismiss</button>
       <button type="submit" class="btn primary" ${pending ? 'disabled' : ''}>accept ↵</button></div>
   </form>`;
 }
