@@ -215,7 +215,7 @@ button.wk-title:focus-visible { outline: none; }
 .time.due { background: var(--date); color: var(--on-date); }
 .time.overdue { background: var(--school); border-color: var(--school); color: #fff; }
 
-.chk { width: 26px; height: 26px; border-radius: var(--r-8); border: 1px solid var(--line-strong); background: var(--bg); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; color: transparent; font-size: 14px; transition: all var(--t-300) var(--ease-out); }
+.chk { position: relative; width: 26px; height: 26px; border-radius: var(--r-8); border: 1px solid var(--line-strong); background: var(--bg); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; color: transparent; font-size: 14px; transition: all var(--t-300) var(--ease-out); }
 .chk.on { color: #fff; }
 .area-school { --area: var(--school); } .area-life { --area: var(--life); } .area-projects { --area: var(--projects); }
 .chk.on { background: var(--area, var(--school)); border-color: var(--area, var(--school)); box-shadow: 0 0 14px var(--area, var(--school)); }
