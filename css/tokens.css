@@ -54,6 +54,14 @@
   --t-500: .5s;
   --t-600: .6s;
   --ease-out: cubic-bezier(.2,.8,.2,1);
+  /* spacing (4px base, per the design brief) */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
   --grain: .025;
 }
 :root[data-theme="dark"] {
@@ -82,7 +90,7 @@
   --tick: rgba(240, 240, 255, .28);
   --tick-on: #FF8A96;
   --glow: rgba(255, 59, 79, .45);
-  --shadow: 0 30px 80px -40px rgba(255, 59, 79, .35);
+  --shadow: 0 30px 80px -40px rgba(0, 0, 0, .6);
   color-scheme: dark;
   --grain: .035;
 }

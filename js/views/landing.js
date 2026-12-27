@@ -39,7 +39,7 @@ export function renderLanding(state, today, nowIso) {
 
   return `
   <div class="home">
-  <section class="panel remember" aria-label="Always remember">
+  <section class="remember" aria-label="Always remember">
     <div class="orb-wrap">
       <div class="orb" aria-hidden="true">
         <span class="core"></span><span class="ring"></span>
@@ -51,10 +51,13 @@ export function renderLanding(state, today, nowIso) {
     <div class="quote">${q ? esc(q.text) : '<span class="muted">Add quotes in the Quotes tab.</span>'}</div>
   </section>
   <section class="desk" aria-label="Desk">
-    <div class="desk-rail">${railHtml}</div>
+    <div class="desk-rail" aria-label="Coming up">
+      <div class="label-row"><span class="label">Coming up</span><span class="label label-quiet">drag to plan</span></div>
+      ${railHtml}
+    </div>
     <div class="desk-today wk-col" data-date="${d0.date}">
       <div class="desk-today-head">
-        <div><span class="disp">Today</span> <span class="mono" style="color:var(--btn)">${shortDate(d0.date)}</span></div>
+        <div class="desk-today-title"><span class="disp">Today</span><span class="mono desk-today-date">${shortDate(d0.date)}</span></div>
         <span class="mono desk-today-stats">${todayDone ? '<button class="clear-done mono" data-act="clear-done-today">clear done</button> \u00b7 ' : ''}${todayPlanned} planned \u00b7 ${todayDone} done</span>
       </div>
       <div class="desk-today-items">
@@ -68,16 +71,17 @@ export function renderLanding(state, today, nowIso) {
       ${scratchHtml}
     </div>
     <aside class="col-side">
-      <a class="inbox-btn" href="#/inbox"><span>Inbox</span><span><b>${newInbox}</b> to sort \u2192</span></a>
+      <div class="label-row"><span class="label">Inbox &amp; this week</span></div>
+      <a class="inbox-btn" href="#/inbox"><span>Inbox</span><span class="mono"><b>${newInbox}</b> to sort \u2192</span></a>
       <section class="stats">
-        <div class="stat"><div class="n">${weekOpen.length}</div><div class="l">this week</div></div>
-        <div class="stat"><div class="n" style="color:var(--date)">${weekOpen.filter(i => i.type === 'deadline').length}</div><div class="l">deadlines</div></div>
-        <div class="stat"><div class="n" style="color:var(--stalled)">${stalled}</div><div class="l">stalled</div></div>
+        <div class="stat"><span class="n">${weekOpen.length}</span><span class="l">this week</span></div>
+        <div class="stat"><span class="n" style="color:var(--date)">${weekOpen.filter(i => i.type === 'deadline').length}</span><span class="l">deadlines</span></div>
+        <div class="stat"><span class="n" style="color:var(--stalled)">${stalled}</span><span class="l">stalled</span></div>
       </section>
     </aside>
   </div>
-  <section class="panel areas" aria-labelledby="areas-h">
-    <h2 id="areas-h">Areas</h2>
+  <section class="areas" aria-labelledby="areas-h">
+    <div class="label-row"><span class="label" id="areas-h">Areas</span></div>
     <div class="doors">${doors}</div>
   </section>
   </div>`;
@@ -97,7 +101,7 @@ function deskRailCard(d, dayIdx, openDay, context, editingId, today) {
   const expanded = openDay === d.date;
   const show = expanded ? open : open.slice(0, 3);
   const more = open.length - 3;
-  const tomorrowTag = dayIdx === 1 ? ' \u00b7 tomorrow' : '';
+  const tomorrowTag = dayIdx === 1 ? ' <span class="desk-day-tag">tomorrow</span>' : '';
 
   const body = open.length === 0
     ? '<div class="desk-free">free</div>'
@@ -114,7 +118,7 @@ function deskRailCard(d, dayIdx, openDay, context, editingId, today) {
 
   return `<div class="desk-day wk-col${expanded ? ' desk-day-open' : ''}" data-date="${d.date}">
     <button type="button" class="desk-day-head" data-act="toggle-day" data-date="${d.date}" aria-expanded="${expanded}">
-      <span class="mono">${d.weekday} ${d.num}${tomorrowTag}</span>
+      <span class="mono desk-day-name">${d.weekday} ${d.num}${tomorrowTag}</span>
       ${deskLoadDots(open.length)}
     </button>
     ${body}
@@ -136,7 +140,7 @@ function deskItemRow(it, context, editingId, today) {
     <button type="button" class="desk-row-title" data-act="edit-item" data-id="${esc(it.id)}">${esc(it.title)}</button>${carried > 0 ? `<span class="desk-carried mono">\u21bb${carried}</span>` : ''}
     ${it.occurrence ? '' : starBtn(it)}
     ${it.occurrence ? '' : trashBtn(it)}
-    <span class="desk-row-meta mono">${esc(it.area)}${shortGroup ? ' \u00b7 ' + esc(shortGroup) : ''}${label.text ? ` \u00b7 <span class="time ${label.cls}">${esc(label.text)}</span>` : ''}</span>
+    <span class="desk-row-meta mono"><span class="tag">${esc(it.area)}</span>${shortGroup ? ' \u00b7 ' + esc(shortGroup) : ''}${label.text ? ` \u00b7 <span class="time ${label.cls}">${esc(label.text)}</span>` : ''}</span>
   </div>`;
 }
 
@@ -147,7 +151,7 @@ function deskStepRow(s) {
     ${box}
     <span class="desk-row-title">${esc(s.text)}</span>
     <button class="wk-parent" data-act="open-parent" data-id="${esc(s.itemId)}" data-area="${esc(s.area)}">\u21b3 ${esc(s.parentTitle)}</button>
-    <span class="desk-row-meta mono">${esc(s.area)}</span>
+    <span class="desk-row-meta mono"><span class="tag">${esc(s.area)}</span></span>
   </div>`;
 }
 

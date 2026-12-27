@@ -81,12 +81,14 @@ Top to bottom, on a laptop:
 
 **Always remember** (full width, right under the header): the breathing orb (red sphere with a ring, four ticks at 12/3/6/9 that light in turn, a small dot orbiting every 16 s, "breathe" label) and the quote of the day. If there are no quotes: "Add quotes in the Quotes tab."
 
+The home page has no boxed panels. Sections sit on the page background, split by thin hairlines, each with a small mono caps label (COMING UP · drag to plan, QUICK NOTES, INBOX & THIS WEEK, AREAS).
+
 **The desk** (full width)
 
 | Part | What it shows | What you can do |
 |---|---|---|
 | **Today list** (right, wide) | Heading row: "Today" in the display font, the date in red mono, "N planned · N done" on the right (with **clear done** before it once something is checked), over a 2px red rule. Then notebook-style rows (no boxes): checkbox, bold title, "↻N" in amber if it was carried over from N days ago, star and trash (appear on hover), and mono meta on the right: `area · group · TAG`. Steps show as rows with "↳ parent title". Empty: "Nothing due today." | Check off. Click a title to edit it inline. Star / delete on hover. Drag a row to a rail day. "+ add to today" under the list opens the add box with today's date filled in. |
-| **Coming up rail** (left, 320px) | Six small cards, tomorrow through day 6. Each: "MON 22 · tomorrow" in mono, a load readout (4 dots filling up to the open count, then the number; turns School-red at 5+), then up to 3 open titles with an area-colored dot, then "+N more". Empty day: "free". Done items are not shown in the rail. | Click the day header or "+N more" to expand that one day to full rows (one day open at a time). Drag rows between days or onto Today. While dragging, the target gets a dashed blue border, and an empty day reads "drop here". |
+| **Coming up rail** (left, 320px) | Six days, tomorrow through day 6, split by hairlines (no cards). Each: "MON 22 · tomorrow" in mono, a load readout (4 short bars filling up to the open count, then the number; turns School-red at 5+), then up to 3 open titles with an area-colored dot, then "+N more". Empty day: "free". Done items are not shown in the rail. | Click the day header or "+N more" to expand that one day to full rows (one day open at a time). Drag rows between days or onto Today. While dragging, the target gets a dashed blue border, and an empty day reads "drop here". |
 
 **What lands on Today** (from `groupByDay` in `js/model.js`):
 
@@ -99,11 +101,11 @@ Top to bottom, on a laptop:
 
 **Today's order:** not-done first, then starred, then School → Projects → Life, then timed before untimed (by time), then steps after their area's items, then the order they were added. Days on the rail sort overdue first, then by time.
 
-**The lower band** (two columns)
+**The lower band** (two columns, 2 : 1, under a hairline)
 
-| Left (wide) | Right (sidebar, 340px+) |
+| Left (wide) | Right |
 |---|---|
-| **Quick Notes** (see 3.5). | An "Inbox · N to sort →" button, then a **stats strip**: open items this week, deadlines this week, stalled projects. |
+| **Quick Notes** (see 3.5), borderless rows. | Label "Inbox & this week", an "Inbox · N to sort →" button, then a **stats strip**: open items this week, deadlines this week, stalled projects. |
 
 **Areas** (full width, last): three **doors** side by side (School, Life, Projects), each with its next dated item, a progress bar (% of steps done across its open items), "N open" and the %. They stack on phones.
 
@@ -258,14 +260,15 @@ Dark is the primary design. With no override, the page follows the device's appe
 | `--font-body` | IBM Plex Sans 400–700 | Everything else; body is 15px |
 | `--font-mono` | IBM Plex Mono | Dates, meta lines, counts, status bar, small buttons |
 
-Key sizes: wordmark 32px, page title 60px, section titles 28–30px, Today heading 30px, Today rows 14px semibold, rail rows 12px, meta 10px.
+Key sizes: wordmark 26px, header date 20px, page title 60px, section titles 28–30px, Today heading 30px, Today rows 14px semibold, rail rows 13px, meta 10px.
 
 ### 7.3 Shape, motion, layout
 
-- **Radius tokens:** `--r-2` through `--r-20`, plus `--r-pill`. Panels 20, cards 18, rail cards 12, buttons 10.
+- **Radius tokens:** `--r-2` through `--r-20`, plus `--r-pill`. Cards 18, buttons 10; home sections have no radius (no boxes).
 - **Motion tokens:** `--t-150` … `--t-600` and `--ease-out` (cubic-bezier(.2,.8,.2,1)). The orb runs a 16 s breathe / tick / orbit loop. Checkbox pop is 150 ms. Everything stops under `prefers-reduced-motion`.
-- **No spacing tokens yet.** Gaps are hand-set (22px between big blocks, 16 in the sidebar).
-- **Layout:** max width 1320px. Desk = 320px rail + flexible Today. Lower band = main column (min 560) + sidebar (min 340), wrapping when narrow. Areas = three equal columns, one on phones. Buttons are at least 44px tall.
+- **Spacing tokens:** `--s-1` … `--s-7` (4, 8, 12, 16, 24, 32, 48px). Home uses them; other pages are still hand-set.
+- **Glow:** only the orb glows. Buttons, checkboxes and panels have no glow; the dark `--shadow` is a soft neutral drop.
+- **Layout:** max width 1320px. Desk = 300px rail + flexible Today. Lower band = 2 : 1 grid (one column on phones). Areas = three equal columns, one on phones. Buttons are at least 44px tall.
 - **Phone (≤ 700px):** the desk flips so Today comes first and the rail wraps into small tiles under it; tighter page padding; smaller titles. Laptop-first for now; the phone design is intentionally not done.
 
 ---
