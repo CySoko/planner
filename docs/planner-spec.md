@@ -19,7 +19,7 @@ The point of this one: a design or build prompt should start from what exists, i
 
 ## 1. The planner in one paragraph
 
-A personal planner with three **areas** (School, Life, Projects). Each area holds **items** (deadlines, events, to-dos), and each item can hold a checklist of **steps**. Things come in through one **add box** that guesses where they go, or through the **Inbox** for anything messy. The home page is a **desk**: Today's list on the right, the next six days on a rail to the left, then a calm lower band with the breathing orb, the daily quote, Quick Notes and the area doors. It's a static site (GitHub Pages) that reads and writes one Google Sheet through one Apps Script URL, and it keeps working offline.
+A personal planner with three **areas** (School, Life, Projects). Each area holds **items** (deadlines, events, to-dos), and each item can hold a checklist of **steps**. Things come in through one **add box** that guesses where they go, or through the **Inbox** for anything messy. The home page is a **desk**: Today's list on the right, the next six days on a rail to the left, the breathing orb and daily quote above them, then Quick Notes and the three area doors below. It's a static site (GitHub Pages) that reads and writes one Google Sheet through one Apps Script URL, and it keeps working offline.
 
 ```
 Browser (cysoko.github.io/planner)
@@ -79,12 +79,14 @@ The site has one page with hash routes: `#/` (home), `#/school`, `#/life`, `#/pr
 
 Top to bottom, on a laptop:
 
+**Always remember** (full width, right under the header): the breathing orb (red sphere with a ring, four ticks at 12/3/6/9 that light in turn, a small dot orbiting every 16 s, "breathe" label) and the quote of the day. If there are no quotes: "Add quotes in the Quotes tab."
+
 **The desk** (full width)
 
 | Part | What it shows | What you can do |
 |---|---|---|
-| **Today list** (right, wide) | Heading row: "Today" in the display font (44px), the date in red mono, then **clear done** (only when something on Today is checked; sets those items to `cleared`, undoable) and "N planned · N done" on the right, over a 2px red rule. Then notebook-style rows (no boxes): checkbox, bold title, "↻N" in amber if it was carried over from N days ago, star and trash (appear on hover), and mono meta on the right: `area · group · TAG`, with the area word in its area color and the tag as plain colored text (OVERDUE red, DUE bright, TO DO faint, times in the date color). Rows are 48px tall with a faint wash on hover. Steps show as rows with "↳ parent title". Empty: "Nothing due today." | Check off. Click a title to edit it inline. Star / delete on hover. Drag a row to a rail day. "+ add to today" under the list opens the add box with today's date filled in. |
-| **Coming up rail** (left, 300px, under a "COMING UP · drag to plan" label) | Six days, tomorrow through day 6, separated by hairlines (no boxes). Each: "MON 22 tomorrow" in mono, a load readout (4 short bars filling up to the open count, then the number; turns School-red at 5+), then up to 3 open titles with an area-colored dot, then "+N more". Empty day: "free". Done items are not shown in the rail. | Click the day header or "+N more" to expand that one day to full rows (one day open at a time). Drag rows between days or onto Today. While dragging, the target gets a dashed blue border, and an empty day reads "drop here". |
+| **Today list** (right, wide) | Heading row: "Today" in the display font, the date in red mono, "N planned · N done" on the right (with **clear done** before it once something is checked), over a 2px red rule. Then notebook-style rows (no boxes): checkbox, bold title, "↻N" in amber if it was carried over from N days ago, star and trash (appear on hover), and mono meta on the right: `area · group · TAG`. Steps show as rows with "↳ parent title". Empty: "Nothing due today." | Check off. Click a title to edit it inline. Star / delete on hover. Drag a row to a rail day. "+ add to today" under the list opens the add box with today's date filled in. |
+| **Coming up rail** (left, 320px) | Six small cards, tomorrow through day 6. Each: "MON 22 · tomorrow" in mono, a load readout (4 dots filling up to the open count, then the number; turns School-red at 5+), then up to 3 open titles with an area-colored dot, then "+N more". Empty day: "free". Done items are not shown in the rail. | Click the day header or "+N more" to expand that one day to full rows (one day open at a time). Drag rows between days or onto Today. While dragging, the target gets a dashed blue border, and an empty day reads "drop here". |
 
 **What lands on Today** (from `groupByDay` in `js/model.js`):
 
@@ -93,17 +95,17 @@ Top to bottom, on a laptop:
 3. Starred open items from any other date or no date, pinned here with their real date shown in the meta ("DUE THU 12.24").
 4. Weekly repeating items whose weekday is today.
 5. Dated steps for today, plus overdue undone dated steps.
-6. Items checked off today stay, crossed out, at the bottom.
+6. Items checked off today stay, crossed out, at the bottom, including overdue and starred ones that belong to another date. **clear done** clears them (undoable).
 
 **Today's order:** not-done first, then starred, then School → Projects → Life, then timed before untimed (by time), then steps after their area's items, then the order they were added. Days on the rail sort overdue first, then by time.
 
-**The lower band** (three columns, no boxes, under a hairline)
+**The lower band** (two columns)
 
-| Left | Middle | Right |
-|---|---|---|
-| **Always remember**: the breathing orb (red sphere with a ring, four ticks at 12/3/6/9 that light in turn, a small dot orbiting every 16 s, "breathe" label) and the quote of the day. If there are no quotes: "Add quotes in the Quotes tab." | **Quick Notes** (see 3.5). | **Areas**: an "Inbox · N to sort →" row, three **doors** (School, Life, Projects) as hairline rows, each with its name in its area color, next dated item, a thin progress bar (% of steps done across its open items), "N open" and the %. Then a **stats strip** of three numbers: open items this week, deadlines this week, stalled projects. |
+| Left (wide) | Right (sidebar, 340px+) |
+|---|---|
+| **Quick Notes** (see 3.5). | An "Inbox · N to sort →" button, then a **stats strip**: open items this week, deadlines this week, stalled projects. |
 
-Every section on the home page starts with the same small mono label ("COMING UP", "ALWAYS REMEMBER", "QUICK NOTES", "AREAS"). On phones the three columns stack.
+**Areas** (full width, last): three **doors** side by side (School, Life, Projects), each with its next dated item, a progress bar (% of steps done across its open items), "N open" and the %. They stack on phones.
 
 ### 3.3 Area pages (`#/school`, `#/life`, `#/projects`)
 
@@ -127,7 +129,7 @@ Every section on the home page starts with the same small mono label ("COMING UP
 
 ### 3.5 Quick Notes
 
-A notepad for one day, in the home sidebar. Header: "Quick Notes" plus "SUN 12.21", then **clear done** (only visible when something is checked), ‹ › to step through days (can't go past today), and **today** when looking at another day.
+A notepad for one day, on the home page under the desk. Header: "Quick Notes" plus "SUN 12.21", then **clear done** (only visible when something is checked), ‹ › to step through days (can't go past today), and **today** when looking at another day.
 
 - Type on the empty last line to start a note. Enter makes a new line below. Backspace on an empty line deletes it (with "Line deleted · undo").
 - Text saves as you type (short delay) and on blur.
@@ -143,7 +145,8 @@ A notepad for one day, in the home sidebar. Header: "Quick Notes" plus "SUN 12.2
 | Add a task | Anywhere | **+ add task**, ⌘K / Ctrl+K, or "+ add to today" | Add box opens (5.1) | — |
 | Check off an item | Today list, rail (expanded), area card "Mark done" | Click the checkbox | Status → done, checkbox pops. On the home page it stays crossed out; on area pages it disappears. | Click again |
 | Check off a step | Today list, area card | Checkbox | Step done; parent's progress updates | Click again |
-| Edit an item | Home: click the title. Area page: Edit button | Inline form: title and description first; "more ▸" shows Date, Time, Type, Where | Enter saves (Shift+Enter = new line in description), Esc closes. Weekly items can't change date. | No |
+| Edit an item | Home: click the title. Area page: Edit button | Inline form: title and description first; "more ▸" shows Date, Time, Type, Where | Enter saves (Shift+Enter = new line in description), Esc closes. Weekly items can't change date. The date shown is always the real one, even for overdue and starred rows. Enter on a button presses that button instead of saving. | No |
+| Clear finished tasks | Today list | **clear done** in the heading row | Today's checked items → `cleared` | Yes, toast |
 | Star | Home: hover star. Area card: ☆ Star | Toggle | Starred items sit at the top of Today every day until done or unstarred | Click again |
 | Delete | Home rows only (hover trash) | Click | Status → archived, "Deleted · undo" toast | Yes, toast |
 | Reschedule | Home: Today list and rail | Drag a row onto another day | Date changes, "Moved to MON 12.22" in the status bar. Weekly repeats and starred pins can't be dragged. Laptop only. | No (drag it back) |
@@ -168,7 +171,7 @@ A notepad for one day, in the home sidebar. Header: "Quick Notes" plus "SUN 12.2
 4. **inbox instead** sends the raw text to Inbox to sort later.
 5. Opening the box from an area page presets that area. Opening it from "+ add to today" presets today's date; a date you say ("thursday") wins over it.
 6. A paste longer than 3 lines or 2,000 characters can only go to Inbox.
-7. "for the <item>, <text>" or "add to <item>: <text>" adds a step under that existing item.
+7. "for the <item>, <text>" or "add to <item>: <text>" adds a step under that existing item. A date in the text becomes the step's date.
 
 ### 5.2 What the parser understands
 
@@ -194,7 +197,9 @@ A notepad for one day, in the home sidebar. Header: "Quick Notes" plus "SUN 12.2
 
 - Every change shows on screen first, goes into a local queue (`sokogen-queue-v1`), and is sent 0.4 s later. Failed sends stay queued and retry every 30 s, when the browser comes back online, and when the tab becomes visible.
 - The last good load is cached (`sokogen-cache-v1`), so the page opens with data even offline.
-- The Sheet merges rows by key; the one with the newer `updated` time wins.
+- The Sheet merges rows by key; the one with the newer `updated` time wins. Stamps are whole seconds, so a second change to the same row within one second is stamped a second later (`stampAfter`).
+- A reload that was already on its way when a change was saved can't undo that change on screen.
+- Redraws wait until the mouse button is released, so a redraw never swallows a click.
 - Theme override is stored in `sokogen-theme-v2`.
 
 ---
@@ -253,16 +258,15 @@ Dark is the primary design. With no override, the page follows the device's appe
 | `--font-body` | IBM Plex Sans 400–700 | Everything else; body is 15px |
 | `--font-mono` | IBM Plex Mono | Dates, meta lines, counts, status bar, small buttons |
 
-Key sizes: wordmark 26px, header date 20px, page title 60px, section titles 28–30px, Today heading 44px, Today rows 15px semibold, rail rows 13px, meta 11px, section labels 11px mono caps.
+Key sizes: wordmark 32px, page title 60px, section titles 28–30px, Today heading 30px, Today rows 14px semibold, rail rows 12px, meta 10px.
 
 ### 7.3 Shape, motion, layout
 
-- **Radius tokens:** `--r-2` through `--r-20`, plus `--r-pill`. Panels 20, cards 18, buttons 10, rows 6 (hover wash). The home page has no boxed panels.
+- **Radius tokens:** `--r-2` through `--r-20`, plus `--r-pill`. Panels 20, cards 18, rail cards 12, buttons 10.
 - **Motion tokens:** `--t-150` … `--t-600` and `--ease-out` (cubic-bezier(.2,.8,.2,1)). The orb runs a 16 s breathe / tick / orbit loop. Checkbox pop is 150 ms. Everything stops under `prefers-reduced-motion`.
-- **Spacing tokens:** `--s-1` … `--s-7` = 4, 8, 12, 16, 24, 32, 48px. The home page, header and status bar use them; area pages and Inbox still have hand-set gaps.
-- **Glow only on the orb.** Buttons, checkboxes and progress bars have no glow; the dark `--shadow` is neutral.
-- **Layout:** max width 1320px. Desk = 320px rail + flexible Today. Lower band = three columns (1.1 : 1 : 1), stacking on phones. Buttons are at least 44px tall.
-- **Phone (≤ 700px):** the desk flips so Today comes first and the rail stacks under it; the lower band stacks; tighter page padding; smaller titles. Laptop-first for now; the phone design is intentionally not done.
+- **No spacing tokens yet.** Gaps are hand-set (22px between big blocks, 16 in the sidebar).
+- **Layout:** max width 1320px. Desk = 320px rail + flexible Today. Lower band = main column (min 560) + sidebar (min 340), wrapping when narrow. Areas = three equal columns, one on phones. Buttons are at least 44px tall.
+- **Phone (≤ 700px):** the desk flips so Today comes first and the rail wraps into small tiles under it; tighter page padding; smaller titles. Laptop-first for now; the phone design is intentionally not done.
 
 ---
 
@@ -311,15 +315,14 @@ Not fixed (this was read-only). Each is small and would make a one-item prompt.
 
 | # | What's wrong | Where | Why it happened |
 |---|---|---|---|
-| 1 | **Fixed Dec 21 (home design pass).** **Quick Notes is invisible on phones.** The phone CSS hides the sidebar copy and shows a `.scratch-slot` that no page ever renders. | `css/app.css` phone block; `js/views/landing.js` | The slot was styled in Nov but never added to the markup. |
-| 2 | **Fixed Dec 21 (home design pass).** **"clear done" for tasks is gone.** The handler `clear-done-week` still exists, but no button calls it since the desk replaced This Week. So nothing can set an item to `cleared`, and done items pile up crossed out on Today. | `js/views/landing.js`; `js/main.js` | The desk prompt didn't mention it, so it was dropped. |
-| 3 | **Fixed Dec 21 (home design pass).** **Check-off strikethrough and delete-collapse animations no longer play** on the home page. They target `.wk-card`, and desk rows are `.desk-row`. The checkbox pop still works. | `js/main.js` `toggleItem`, `toggleStep`, `delete-item`; `css/app.css` "card motion" | Same desk change. |
+| 1 | **Fixed Dec 23** (Quick Notes left the sidebar). **Quick Notes was invisible on phones.** The phone CSS hid the sidebar copy and showed a `.scratch-slot` that no page ever rendered. | `css/app.css` phone block; `js/views/landing.js` | The slot was styled in Nov but never added to the markup. |
+| 2 | **"clear done" for tasks is gone.** The handler `clear-done-week` still exists, but no button calls it since the desk replaced This Week. So nothing can set an item to `cleared`, and done items pile up crossed out on Today. | `js/views/landing.js`; `js/main.js` | The desk prompt didn't mention it, so it was dropped. |
+| 3 | **Check-off strikethrough and delete-collapse animations no longer play** on the home page. They target `.wk-card`, and desk rows are `.desk-row`. The checkbox pop still works. | `js/main.js` `toggleItem`, `toggleStep`, `delete-item`; `css/app.css` "card motion" | Same desk change. |
 | 4 | **Leftover "this week shared" CSS** (`.wk-*`) is mostly unused now. Only the edit form (`.wk-pop`, `.wk-f`…) and `.wk-col` / `.wk-parent` are still live. | `css/app.css` | Cleanup after the desk. |
 | 5 | **Backend still treats `cleared` items as open** when matching "for the X, …" captures to a parent. | `apps-script/Code.js` `doPost` | Known; waiting for the next deploy. |
 | 6 | **Only a light `theme-color` meta** (#F3F3F7), so the phone's browser bar stays light in dark mode. Batch 2 planned dark/light metas. | `index.html` | Planned but not in the code. |
 | 7 | **Life is two sections** ("Deadlines and plans", "Every week"). The Nov 11 decision and North Star say one flat list. | `js/views/area.js` | Not built yet (gap #26). |
-| 8 | **Fixed Dec 21 (home design pass).** **Area page day blocks lost their styling** (the weekday/date box on each card showed as plain "THU24"). The `.dayblock` rules were deleted with the old This Week CSS. | `css/app.css` area pages | Desk change. |
-| 9 | **Inbox: the Where picker's area pills overlap the Date label** on a wide screen. Not fixed. | `css/app.css` inbox / `.wp` | Unknown; predates the desk. |
+| 8 | **Fixed Dec 23, along with bugs 2 and 3.** Every button was clicked through on a local copy. Editing an overdue or starred task moved it to today; a second edit showed the old title; fast check/uncheck or delete/undo didn't reach the Sheet; new groups and Inbox alternatives weren't picked; area cards had lost their date-box styling. Full list in the pull request. | `js/main.js`, `js/model.js`, `js/views/`, `css/app.css` | Mostly older than the desk. |
 
 ## 11. North Star items not built yet
 

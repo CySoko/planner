@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { todayIso, addDays, quoteForDate, groupByDay, areaSummary, countdown, expandRepeats, isStalled, nextAction, applyItemEdit, resolveCapture, reschedule, daysCarried } from '../js/model.js';
+import { todayIso, addDays, quoteForDate, groupByDay, areaSummary, countdown, expandRepeats, isStalled, nextAction, applyItemEdit, resolveCapture, reschedule, daysCarried, stampAfter, storedDate } from '../js/model.js';
 
 const quotes = [{ text: 'A', active: true }, { text: 'B', active: true }, { text: 'C', active: false }];
 const item = (o) => ({ id: 'i', area: 'school', group: 'neuro', title: 'T', date: '', time: '', type: 'deadline', repeat: 'none', status: 'open', created: '2026-10-01T00:00:00-07:00', updated: '', ...o });
@@ -737,4 +737,53 @@ test('groupByDay: overdue open step gets carriedFrom set to its original date', 
   assert.ok(entry, 'overdue step should appear in today');
   assert.equal(entry.carriedFrom, originalDate);
   assert.equal(entry.date, today);
+});
+
+// ---- Button screening, Dec 23 ----
+test('stampAfter: a second change in the same second still counts as newer', () => {
+  const now = '2026-12-23T14:32:10-07:00';
+  assert.equal(stampAfter('2026-12-23T14:32:09-07:00', now), now);
+  assert.equal(stampAfter('', now), now);
+  assert.equal(stampAfter(undefined, now), now);
+  assert.equal(stampAfter(now, now), '2026-12-23T14:32:11-07:00');
+  assert.equal(stampAfter('2026-12-23T14:32:12-07:00', now), '2026-12-23T14:32:13-07:00');
+  assert.equal(stampAfter('2026-12-23T23:59:59+05:30', '2026-12-23T23:59:59+05:30'), '2026-12-24T00:00:00+05:30');
+  assert.equal(stampAfter('2026-12-23T10:00:00Z', '2026-12-23T10:00:00Z'), '2026-12-23T10:00:01Z');
+});
+
+test('storedDate: overdue and starred entries on Today keep the date from the Sheet', () => {
+  const today = groupByDay([
+    item({ id: 'late', date: '2026-10-30' }), item({ id: 'pin', date: '2026-11-05', starred: true }),
+    item({ id: 'undated', starred: true }), item({ id: 'plain', date: '2026-11-02' })
+  ], [], '2026-11-02')[0].items;
+  const by = id => storedDate(today.find(i => i.id === id));
+  assert.equal(by('late'), '2026-10-30');
+  assert.equal(by('pin'), '2026-11-05');
+  assert.equal(by('undated'), '');
+  assert.equal(by('plain'), '2026-11-02');
+});
+
+test('groupByDay: overdue or starred things checked off today stay on Today, finished yesterday do not', () => {
+  const now = '2026-11-02T09:00:00-07:00', before = '2026-11-01T09:00:00-07:00';
+  const items = [
+    item({ id: 'late', date: '2026-10-30', status: 'done', updated: now }),
+    item({ id: 'pin', date: '', starred: true, status: 'done', updated: now }),
+    item({ id: 'old', date: '2026-10-30', status: 'done', updated: before }),
+    item({ id: 'undated', date: '', status: 'done', updated: now }),
+    item({ id: 'cleared', date: '2026-10-30', status: 'cleared', updated: now }),
+    item({ id: 'parent', date: '2026-12-30' })
+  ];
+  const steps = [
+    step({ id: 'st-now', itemId: 'parent', date: '2026-10-30', done: true, updated: now }),
+    step({ id: 'st-old', itemId: 'parent', date: '2026-10-30', done: true, updated: before })
+  ];
+  const list = groupByDay(items, steps, '2026-11-02')[0].items;
+  assert.deepEqual(list.map(i => i.id).sort(), ['late', 'pin', 'st-now']);
+  assert.ok(!list.find(i => i.id === 'st-now').overdue);
+});
+
+test('acceptCapture: a date on a step capture is kept', () => {
+  const r = acceptCapture({ id: 'in' }, { parentId: 'p', title: 'Draft intro', date: '2026-11-05' }, '2026-11-02T09:00:00-07:00');
+  assert.equal(r.steps[0].date, '2026-11-05');
+  assert.ok(!('date' in acceptCapture({ id: 'in' }, { parentId: 'p', title: 'x', date: '' }, '2026-11-02T09:00:00-07:00').steps[0]));
 });
